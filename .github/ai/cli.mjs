@@ -126,6 +126,8 @@ function cmdFinish(phase, issue) {
       log(`could not mark PR ready: ${e.message}`);
     }
   }
+  // Issues started before a phase existed have no label for it yet.
+  github.ensureLabels([plan.addLabel]);
   github.swapLabels(issue, plan.removeLabel, plan.addLabel);
 }
 

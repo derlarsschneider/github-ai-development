@@ -33,6 +33,7 @@ test('developer prompt contains nothing specific to one project', () => {
 test('prompt tells the agent the exact comment header of its role', () => {
   assert.ok(buildPrompt('review', ctx, rolesDir).includes('**🔍 Reviewer**'));
   assert.ok(!buildPrompt('review', ctx, rolesDir).includes('**🧪 Tester**'));
+  assert.ok(buildPrompt('security', ctx, rolesDir).includes('**🛡️ Security Reviewer**'));
 });
 
 test('unknown phase throws', () => {
@@ -51,7 +52,7 @@ test('missing checks throw', () => {
 });
 
 test('role prompts name no language or project', () => {
-  for (const f of ['_common.md', 'developer.md', 'tester.md', 'reviewer.md', 'requirements-engineer.md']) {
+  for (const f of ['_common.md', 'developer.md', 'tester.md', 'reviewer.md', 'security-reviewer.md', 'requirements-engineer.md']) {
     assert.doesNotMatch(read(f), /flutter|dart|supabase|teamworktime/i, f);
   }
 });

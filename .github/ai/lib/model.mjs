@@ -1,6 +1,6 @@
 // Workflow model: phases, roles, labels and transitions.
 
-export const PHASES = ['requirements', 'develop', 'test', 'review'];
+export const PHASES = ['requirements', 'develop', 'test', 'review', 'security'];
 
 export const MAX_ITERATIONS = 5;
 
@@ -9,6 +9,13 @@ export const REQUIREMENTS_APPROVAL = true;
 
 const READ = ['Read', 'Glob', 'Grep'];
 const WRITE_CODE = [...READ, 'Edit', 'Write', 'Bash(git:*)', 'Bash(gh issue:*)', 'Bash(gh pr:*)'];
+// Review roles read the code and comment, but never change or push it.
+const REVIEW = [
+  ...READ, 'Write',
+  'Bash(git diff:*)', 'Bash(git log:*)',
+  'Bash(gh issue:*)', 'Bash(gh pr view:*)', 'Bash(gh pr diff:*)',
+  'Bash(gh pr comment:*)', 'Bash(gh pr review:*)',
+];
 
 export const ROLES = {
   requirements: {
@@ -40,12 +47,15 @@ export const ROLES = {
     icon: '🔍',
     prompt: 'reviewer.md',
     maxTurns: 30,
-    tools: [
-      ...READ, 'Write',
-      'Bash(git diff:*)', 'Bash(git log:*)',
-      'Bash(gh issue:*)', 'Bash(gh pr view:*)', 'Bash(gh pr diff:*)',
-      'Bash(gh pr comment:*)', 'Bash(gh pr review:*)',
-    ],
+    tools: REVIEW,
+    statuses: ['approved', 'changes_requested'],
+  },
+  security: {
+    name: 'Security Reviewer',
+    icon: '🛡️',
+    prompt: 'security-reviewer.md',
+    maxTurns: 30,
+    tools: REVIEW,
     statuses: ['approved', 'changes_requested'],
   },
 };
@@ -54,7 +64,8 @@ const TRANSITIONS = {
   requirements: { done: 'develop', needs_clarification: 'needs-human' },
   develop: { done: 'test', needs_clarification: 'needs-human' },
   test: { tests_passed: 'review', tests_failed: 'develop' },
-  review: { approved: 'ready-to-merge', changes_requested: 'develop' },
+  review: { approved: 'security', changes_requested: 'develop' },
+  security: { approved: 'ready-to-merge', changes_requested: 'develop' },
 };
 
 export function labelFor(phase) {

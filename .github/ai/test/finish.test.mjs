@@ -48,10 +48,29 @@ test('exceeding max iterations fails', () => {
   assert.match(p.failureComment, /5/);
 });
 
-test('approved marks the PR ready', () => {
+test('review approved hands over to the security review without marking the PR ready', () => {
   const p = planFinish(st('review', 2), 'review', ok('approved'));
+  assert.equal(p.addLabel, 'ai:security');
+  assert.equal(p.markReady, false);
+  assert.equal(p.state.iteration, 2);
+});
+
+test('security approved marks the PR ready', () => {
+  const p = planFinish(st('security', 2), 'security', ok('approved'));
+  assert.equal(p.removeLabel, 'ai:security');
   assert.equal(p.addLabel, 'ai:ready-to-merge');
   assert.equal(p.markReady, true);
+});
+
+test('security findings go back to develop and count an iteration', () => {
+  const p = planFinish(st('security', 1), 'security', ok('changes_requested'));
+  assert.equal(p.addLabel, 'ai:develop');
+  assert.equal(p.state.iteration, 2);
+});
+
+test('security findings beyond max iterations fail', () => {
+  const p = planFinish(st('security', 5), 'security', ok('changes_requested'));
+  assert.equal(p.addLabel, 'ai:failed');
 });
 
 test('invalid result fails with the error in the comment', () => {

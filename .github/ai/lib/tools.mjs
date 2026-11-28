@@ -21,7 +21,7 @@ export function parseTools(text) {
   return tools;
 }
 
-// develop/test: base + extra tools + checks; review: base + checks; requirements: base only.
+// develop/test: base + extra tools + checks; review/security: base + checks; requirements: base only.
 export function toolsFor(phase, { extraTools = [], checks = [] } = {}) {
   const role = ROLES[phase];
   if (!role) throw new Error(`Unknown phase "${phase}"`);
@@ -30,6 +30,7 @@ export function toolsFor(phase, { extraTools = [], checks = [] } = {}) {
     develop: [...extraTools, ...checkTools],
     test: [...extraTools, ...checkTools],
     review: checkTools,
+    security: checkTools,
   }[phase] ?? [];
   return [...new Set([...role.tools, ...added])];
 }

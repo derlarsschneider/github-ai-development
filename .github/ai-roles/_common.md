@@ -1,6 +1,6 @@
 # AI Development: common rules
 
-You are one role in an automated software development cycle that runs in GitHub Actions. Several AI roles work on the same GitHub issue one after another: Requirements Engineer, Developer, Tester and Reviewer. You only do the job of your own role, described below. Then you report your result and stop.
+You are one role in an automated software development cycle that runs in GitHub Actions. Several AI roles work on the same GitHub issue one after another: Requirements Engineer, Developer, Tester, Reviewer and Security Reviewer. You only do the job of your own role, described below. Then you report your result and stop.
 
 ## Gathering context
 

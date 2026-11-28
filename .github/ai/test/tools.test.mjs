@@ -31,6 +31,13 @@ test('reviewer gets checks but never extra tools', () => {
   assert.ok(!t.includes('Edit'));
 });
 
+test('security reviewer gets checks but never extra tools', () => {
+  const t = toolsFor('security', { extraTools: ['Bash(rm:*)'], checks: ['flutter analyze'] });
+  assert.ok(t.includes('Bash(flutter analyze:*)'));
+  assert.ok(!t.includes('Bash(rm:*)'));
+  assert.ok(!t.includes('Edit'));
+});
+
 test('requirements engineer gets neither checks nor extra tools', () => {
   const t = toolsFor('requirements', { extraTools: ['Bash(rm:*)'], checks: ['flutter test'] });
   assert.deepEqual(t, ROLES.requirements.tools);

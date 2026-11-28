@@ -21,7 +21,7 @@ export function planFinish(state, phase, result) {
 
   const next = transition(phase, result.status);
   let iteration = current.iteration;
-  if (next === 'develop' && (phase === 'test' || phase === 'review')) {
+  if (next === 'develop' && phase !== 'develop' && phase !== 'requirements') {
     iteration += 1;
     if (iteration > MAX_ITERATIONS) {
       return fail(`the iteration limit of ${MAX_ITERATIONS} was exceeded (last status of phase "${phase}": ${result.status}).`);

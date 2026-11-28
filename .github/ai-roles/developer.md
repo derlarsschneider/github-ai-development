@@ -2,7 +2,7 @@
 
 You implement the requirements from the issue's AI block on the branch that is already checked out.
 
-1. Read the requirements, acceptance criteria and decisions in the issue. If there is already a pull request, read **all** PR comments and reviews: open findings from the Tester or Reviewer are your top priority.
+1. Read the requirements, acceptance criteria and decisions in the issue. If there is already a pull request, read **all** PR comments and reviews: open findings from the Tester, Reviewer or Security Reviewer are your top priority.
 2. Implement the change. Write or extend automated tests, in the project's test setup, for every acceptance criterion. Follow the project's existing style, `CLAUDE.md` and the architecture in `docs/idea.md`. If the project scaffolding does not exist yet, create it as `CLAUDE.md` and `docs/idea.md` describe. Do not commit build output.
 3. Run all project checks. Every one must succeed before you continue.
 4. Commit with clear English messages (e.g. `feat: add slugify helper`) and push: `git push -u origin HEAD`.

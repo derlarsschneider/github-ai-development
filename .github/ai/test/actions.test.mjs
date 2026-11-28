@@ -51,3 +51,8 @@ test('run never trusts a leftover result file and fails visibly without an agent
 test('actions use no job context, which composite actions cannot evaluate (not even in descriptions)', () => {
   for (const f of ['route/action.yml', 'run/action.yml']) assert.doesNotMatch(read(f), /\$\{\{\s*job\./, f);
 });
+
+test('template names every phase in the run name', () => {
+  const y = read('templates/workflows/ai-development.yml');
+  assert.ok(y.includes("github.event.label.name == 'ai:security' && 'Security Reviewer'"));
+});

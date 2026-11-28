@@ -15,7 +15,7 @@ outputs:
     description: '"true" if an agent should run now, otherwise "false".'
     value: ${{ steps.route.outputs.run }}
   phase:
-    description: Phase of the agent run (requirements, develop, test, review), empty otherwise.
+    description: Phase of the agent run (requirements, develop, test, review, security), empty otherwise.
     value: ${{ steps.route.outputs.phase }}
   issue:
     description: Issue number.

@@ -4,8 +4,8 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PHASES, ROLES, labelFor, phaseForLabel, transition, MAX_ITERATIONS, REQUIREMENTS_APPROVAL, commentHeader } from '../lib/model.mjs';
 
-test('phases are the four roles in order', () => {
-  assert.deepEqual(PHASES, ['requirements', 'develop', 'test', 'review']);
+test('phases are the five roles in order', () => {
+  assert.deepEqual(PHASES, ['requirements', 'develop', 'test', 'review', 'security']);
 });
 
 test('max iterations is 5', () => {
@@ -19,8 +19,10 @@ const table = [
   ['develop', 'needs_clarification', 'needs-human'],
   ['test', 'tests_passed', 'review'],
   ['test', 'tests_failed', 'develop'],
-  ['review', 'approved', 'ready-to-merge'],
+  ['review', 'approved', 'security'],
   ['review', 'changes_requested', 'develop'],
+  ['security', 'approved', 'ready-to-merge'],
+  ['security', 'changes_requested', 'develop'],
 ];
 for (const [phase, status, next] of table) {
   test(`transition ${phase}/${status} -> ${next}`, () => {
@@ -56,6 +58,7 @@ test('labelFor maps phases and terminal states to labels', () => {
 
 test('phaseForLabel maps only phase labels back', () => {
   assert.equal(phaseForLabel('ai:review'), 'review');
+  assert.equal(phaseForLabel('ai:security'), 'security');
   assert.equal(phaseForLabel('ai:failed'), null);
   assert.equal(phaseForLabel('ai:awaiting-approval'), null);
   assert.equal(phaseForLabel('ai-development'), null);
@@ -66,11 +69,15 @@ test('role statuses match the transition table', () => {
   assert.deepEqual(ROLES.develop.statuses, ['done', 'needs_clarification']);
   assert.deepEqual(ROLES.test.statuses, ['tests_passed', 'tests_failed']);
   assert.deepEqual(ROLES.review.statuses, ['approved', 'changes_requested']);
-  assert.deepEqual([ROLES.requirements.maxTurns, ROLES.develop.maxTurns, ROLES.test.maxTurns, ROLES.review.maxTurns], [30, 60, 40, 30]);
+  assert.deepEqual(ROLES.security.statuses, ['approved', 'changes_requested']);
+  assert.deepEqual(PHASES.map((p) => ROLES[p].maxTurns), [30, 60, 40, 30, 30]);
 });
 
-test('reviewer may not edit files', () => {
-  assert.ok(!ROLES.review.tools.includes('Edit'));
+test('reviewer and security reviewer may not edit files or push', () => {
+  for (const phase of ['review', 'security']) {
+    assert.ok(!ROLES[phase].tools.includes('Edit'), phase);
+    assert.ok(!ROLES[phase].tools.some((t) => t === 'Bash(git:*)' || t.startsWith('Bash(git push')), phase);
+  }
 });
 
 test('every role has a prompt file', () => {
@@ -89,7 +96,7 @@ test('base tools mention no language tooling', () => {
 });
 
 test('every role has a display name', () => {
-  assert.deepEqual(PHASES.map((p) => ROLES[p].name), ['Requirements Engineer', 'Developer', 'Tester', 'Reviewer']);
+  assert.deepEqual(PHASES.map((p) => ROLES[p].name), ['Requirements Engineer', 'Developer', 'Tester', 'Reviewer', 'Security Reviewer']);
 });
 
 test('every role has its own comment header with icon and name', () => {
@@ -97,5 +104,6 @@ test('every role has its own comment header with icon and name', () => {
   assert.equal(commentHeader('develop'), '**🛠️ Developer**');
   assert.equal(commentHeader('test'), '**🧪 Tester**');
   assert.equal(commentHeader('review'), '**🔍 Reviewer**');
+  assert.equal(commentHeader('security'), '**🛡️ Security Reviewer**');
   assert.throws(() => commentHeader('deploy'));
 });
