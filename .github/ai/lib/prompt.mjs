@@ -19,6 +19,7 @@ export function buildPrompt(phase, ctx, rolesDir) {
     `- Issue: #${ctx.issue}`,
     `- Branch (checked out): ${ctx.branch}`,
     `- Iteration: ${ctx.iteration}`,
+    `- Turn limit: ${role.maxTurns} tool calls`,
     `- Comment header of your role: ${commentHeader(phase)}`,
     `- Allowed statuses for .ai-result.json: ${role.statuses.map((s) => `\`${s}\``).join(', ')}`,
     ...(withChecks ? [
