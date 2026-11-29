@@ -21,10 +21,10 @@ inputs:
     required: false
     default: ''
   checks:
-    description: The project's check commands, one per line (e.g. lint and test). Developer, Tester and Reviewer run them and may execute exactly these.
+    description: The project's check commands, one per line (e.g. lint and test). Developer, Tester, Reviewer and Security Reviewer run them and may execute exactly these.
     required: true
   tools:
-    description: Additional Claude Code tool rules for Developer and Tester, separated by commas or newlines, e.g. "Bash(npm:*),Bash(node:*)". Never given to the Reviewer.
+    description: Additional Claude Code tool rules for Developer and Tester, separated by commas or newlines, e.g. "Bash(npm:*),Bash(node:*)". Never given to the Reviewer or Security Reviewer.
     required: false
     default: ''
 

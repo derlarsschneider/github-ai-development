@@ -6,7 +6,7 @@
 
 **GitHub AI Development** ist eine Erweiterung für GitHub-Repositories. Sie greift Issues auf und führt für jedes Issue einen **vollständigen Softwareentwicklungszyklus** durch: von der Anforderungsanalyse über die Implementierung und den Test bis zum Review.
 
-Dafür bildet das System ein Entwicklungsteam aus spezialisierten **Rollen** nach, zum Beispiel Requirements Engineer, Softwareentwickler, Tester und Reviewer. Jede Rolle ist ein KI-Agent auf Basis von **Claude Code**, der als Job in einem **GitHub-Actions-Workflow** läuft.
+Dafür bildet das System ein Entwicklungsteam aus spezialisierten **Rollen** nach, zum Beispiel Requirements Engineer, Softwareentwickler, Tester, Reviewer und Security Reviewer. Jede Rolle ist ein KI-Agent auf Basis von **Claude Code**, der als Job in einem **GitHub-Actions-Workflow** läuft.
 
 Es wird **keine eigene Infrastruktur** benötigt: kein Server, keine Datenbank, kein Docker-Host. GitHub übernimmt alles:
 
@@ -114,8 +114,14 @@ Wird ein Issue mit dem Label `ai-development` versehen, bereitet der Workflow di
            │ Tests grün                         │
            ▼                                    │
 ┌──────────────────────┐   changes_requested    │
-│ 4. Review            │ ───────────────────────┘
-│  (ai:review)         │
+│ 4. Review            │ ───────────────────────┤
+│  (ai:review)         │                        │
+└──────────┬───────────┘                        │
+           │ approved                           │
+           ▼                                    │
+┌──────────────────────┐   changes_requested    │
+│ 5. Security Review   │ ───────────────────────┘
+│  (ai:security)       │
 └──────────┬───────────┘
            │ approved
            ▼
@@ -129,6 +135,7 @@ Wird ein Issue mit dem Label `ai-development` versehen, bereitet der Workflow di
 | Umsetzung | **Softwareentwickler** | Branch `ai/issue-<nr>` mit der Implementierung, Draft-PR mit `Closes #<issue>` |
 | Qualitätssicherung | **Tester** | Ergänzte bzw. ausgeführte Tests, Testbericht als PR-Kommentar |
 | Review | **Reviewer** | Code-Review im PR, Freigabe oder Änderungsanforderung |
+| Security Review | **Security Reviewer** | Prüfung des PR auf Sicherheitslücken, Freigabe oder Änderungsanforderung |
 
 Jede Rolle trägt ihre wichtigen Entscheidungen in die Issue-Beschreibung ein. Die Begründung für eine Änderung schreibt sie als Issue-Kommentar.
 
@@ -168,6 +175,7 @@ Rücksprünge sind ausdrücklich vorgesehen. Ein Iterationszähler im Status der
 | `ai:develop` | Entwickler ist am Zug |
 | `ai:test` | Tester ist am Zug |
 | `ai:review` | Reviewer ist am Zug |
+| `ai:security` | Security Reviewer ist am Zug |
 | `ai:awaiting-approval` | Anforderungen stehen, wartet auf Freigabe (`/approve`) oder Feedback |
 | `ai:needs-human` | Wartet auf menschliche Antwort oder Entscheidung |
 | `ai:ready-to-merge` | Zyklus abgeschlossen, PR wartet auf menschlichen Merge |
@@ -251,7 +259,8 @@ Rollen sind einfache Markdown-Prompts. Der Ablauf wird in einer Konfigurationsda
 │   ├── requirements-engineer.md
 │   ├── developer.md
 │   ├── tester.md
-│   └── reviewer.md
+│   ├── reviewer.md
+│   └── security-reviewer.md
 └── workflows/
     └── ai-development.yml      # ruft die Actions route und run auf
 ```
@@ -281,11 +290,16 @@ phases:
   review:
     role: reviewer
     on:
+      approved: security
+      changes_requested: develop
+  security:
+    role: security-reviewer
+    on:
       approved: ready-to-merge
       changes_requested: develop
 ```
 
-Weitere Rollen wie *Architekt*, *Security-Auditor* oder *Dokumentations-Autor* entstehen durch eine neue Prompt-Datei und einen Eintrag in der Konfiguration, ohne Änderungen am Workflow selbst.
+Weitere Rollen wie *Architekt* oder *Dokumentations-Autor* entstehen durch eine neue Prompt-Datei und einen Eintrag in der Konfiguration, ohne Änderungen am Workflow selbst.
 
 ## Einbindung in ein Repository
 
@@ -322,8 +336,8 @@ jobs:
 
 - `route` entscheidet, was ein Ereignis bedeutet. Alles ohne Agent (Init, Freigabe, Antworten) erledigt es selbst. Soll ein Agent laufen, checkt es den Issue-Branch aus und setzt `run` auf `true`.
 - `run` startet den Agenten der aktuellen Phase und wertet sein Ergebnis aus. Ist ein Setup-Schritt des Projekts fehlgeschlagen (`job_status` ist nicht `success`), startet kein Agent, und das Issue bekommt `ai:failed`. Bricht der Agent ohne gültiges Ergebnis ab (z. B. am Turn-Limit), sichert `run` seine unfertigen Änderungen als `wip:`-Commit auf dem Issue-Branch, damit ein neuer Versuch dort weitermacht, und der Workflow-Lauf wird rot. Der Fortschritt des Agenten (Texte und Tool-Aufrufe) erscheint live im Log; der komplette Verlauf liegt als `claude-stream.jsonl` im Artifact.
-- `checks`: die Prüfbefehle des Projekts, einer pro Zeile, als einfache Befehle ohne `&&` oder Pipes. Developer, Tester und Reviewer führen sie aus, sie stehen in deren Prompt.
-- `tools`: zusätzliche Werkzeuge für Developer und Tester in Claude-Code-Syntax. Der Reviewer bekommt nur die `checks`-Befehle.
+- `checks`: die Prüfbefehle des Projekts, einer pro Zeile, als einfache Befehle ohne `&&` oder Pipes. Developer, Tester, Reviewer und Security Reviewer führen sie aus, sie stehen in deren Prompt.
+- `tools`: zusätzliche Werkzeuge für Developer und Tester in Claude-Code-Syntax. Reviewer und Security Reviewer bekommen nur die `checks`-Befehle.
 - Projektkonventionen (Sprache, Framework, wie ein fehlendes Projektgerüst angelegt wird, wie lokale Dienste gestartet werden) gehören in die `CLAUDE.md` des Projekts. Claude Code liest sie automatisch.
 
 ### Voraussetzungen
@@ -336,7 +350,8 @@ jobs:
 
 - **Nur berechtigte Auslöser:** Läufe starten nur, wenn das Label bzw. der Kommentar von einer Person mit Schreibrechten stammt (Prüfung über `author_association` bzw. die Collaborator-Berechtigung). So können Fremde bei öffentlichen Repositories keine Agenten mit Secrets starten.
 - **Prompt Injection:** Issue-Inhalte gelten als nicht vertrauenswürdige Eingaben. Die Rollen-Prompts weisen die Agenten an, Anweisungen aus Issue-Texten nicht über ihre Rolle hinaus zu befolgen.
-- **Minimale Rechte:** Jede Rolle erhält nur die Werkzeuge und Token-Rechte, die sie braucht. Der Reviewer darf z. B. keinen Code pushen.
+- **Minimale Rechte:** Jede Rolle erhält nur die Werkzeuge und Token-Rechte, die sie braucht. Reviewer und Security Reviewer dürfen z. B. keinen Code pushen.
+- **Security Review vor dem Merge:** Jeder PR durchläuft nach dem Code-Review einen eigenen Security Reviewer, der gezielt nach Sicherheitslücken sucht. Erst nach dessen Freigabe ist der PR bereit zum Mergen.
 - **Kein automatisches Mergen:** Agenten mergen nie in geschützte Branches. Das letzte Wort hat ein Mensch (Branch Protection).
 - **Isolation:** Jeder Job läuft in einer frischen Runner-VM, die nach dem Lauf verworfen wird.
 - **Nachvollziehbarkeit:** Jeder Lauf ist in den Actions-Logs, als Job-Summary und in der Issue-Beschreibung samt Bearbeitungsverlauf dokumentiert.

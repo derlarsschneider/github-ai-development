@@ -10,6 +10,7 @@ run-name: >-
   github.event.label.name == 'ai:develop' && 'Developer' ||
   github.event.label.name == 'ai:test' && 'Tester' ||
   github.event.label.name == 'ai:review' && 'Reviewer' ||
+  github.event.label.name == 'ai:security' && 'Security Reviewer' ||
   format('Label {0}', github.event.label.name),
   github.event.issue.title) }}
 
@@ -55,9 +56,9 @@ jobs:
           # Claude access: a subscription token or an API key.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          # Commands Developer, Tester and Reviewer run to check the code, one per line.
+          # Commands Developer, Tester and both reviewers run to check the code, one per line.
           checks: |
             flutter analyze
             flutter test
-          # Extra tools for Developer and Tester (Claude Code syntax). The Reviewer never gets them.
+          # Extra tools for Developer and Tester (Claude Code syntax). The reviewers never get them.
           tools: Bash(flutter:*),Bash(dart:*)

@@ -52,6 +52,11 @@ test('actions use no job context, which composite actions cannot evaluate (not e
   for (const f of ['route/action.yml', 'run/action.yml']) assert.doesNotMatch(read(f), /\$\{\{\s*job\./, f);
 });
 
+test('template names every phase in the run name', () => {
+  const y = read('templates/workflows/ai-development.yml');
+  assert.ok(y.includes("github.event.label.name == 'ai:security' && 'Security Reviewer'"));
+});
+
 test('run streams agent progress and keeps the result event for Finish', () => {
   const y = read('run/action.yml');
   assert.ok(y.includes('--output-format stream-json --verbose'));
