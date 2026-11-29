@@ -395,6 +395,19 @@ Die Actions bringen Orchestrierung und Rollen-Prompts aus diesem Repository mit,
 
 Projekte nutzen `@v1`. Der Tag zeigt immer auf das neueste Release `v1.x.y`, eine Änderung auf `main` wirkt also nicht sofort auf alle Projekte. Zum Testen einer Änderung kann ein Projekt vorübergehend einen Branch angeben, z. B. `@main`.
 
+### Releases
+
+Jeder PR auf `main` braucht genau ein Release-Label; der Check „Release label“ bleibt bis dahin rot:
+
+| Label | Bedeutung | Beispiel ab `v1.2.3` |
+|---|---|---|
+| `release:breaking` | Projekte müssen ihren Workflow anpassen | `v2.0.0`, neuer Tag `v2` |
+| `release:feature` | neue Funktion, rückwärtskompatibel | `v1.3.0` |
+| `release:fix` | Fehlerbehebung | `v1.2.4` |
+| `release:none` | kein Release (Doku, CI) | – |
+
+Nach dem Merge setzt der Workflow `release.yml` den Versions-Tag auf den Merge-Commit, verschiebt den Major-Tag (z. B. `v1`) dorthin und legt ein GitHub-Release an. Bei `release:breaking` bleibt `v1` stehen; Projekte wechseln bewusst auf `@v2`.
+
 ## Lizenz
 
 [MIT](LICENSE)
