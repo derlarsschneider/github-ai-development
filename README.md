@@ -412,7 +412,7 @@ Projekte nutzen `@v1`. Der Tag zeigt immer auf das neueste Release `v1.x.y`, ein
 
 ### Releases
 
-Jeder PR auf `main` braucht genau ein Release-Label; der Check „Release label“ bleibt bis dahin rot:
+Jeder PR auf `main` oder einen Wartungs-Branch braucht genau ein Release-Label; der Check „Release label“ bleibt bis dahin rot:
 
 | Label | Bedeutung | Beispiel ab `v1.2.3` |
 |---|---|---|
@@ -422,6 +422,8 @@ Jeder PR auf `main` braucht genau ein Release-Label; der Check „Release label�
 | `release:none` | kein Release (Doku, CI) | – |
 
 Nach dem Merge setzt der Workflow `release.yml` den Versions-Tag auf den Merge-Commit, verschiebt den Major-Tag (z. B. `v1`) dorthin und legt ein GitHub-Release an. Bei `release:breaking` bleibt `v1` stehen; Projekte wechseln bewusst auf `@v2`.
+
+`main` ist immer die neueste Hauptversion. Ältere Hauptversionen werden auf Wartungs-Branches `vN.x` weiterentwickelt (z. B. `v1.x` für `@v1`): PRs gegen `v1.x` erzeugen `v1.y.z` und verschieben `v1`; `release:breaking` ist dort nicht erlaubt. Eine Änderung, die beide Linien brauchen, kommt als eigener PR (z. B. per Cherry-Pick) auch in den Wartungs-Branch.
 
 ## Lizenz
 
