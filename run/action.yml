@@ -104,12 +104,20 @@ runs:
         rm -f .ai-result.json
         [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
         [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+        # Stream events so progress shows up in the live log. The full stream is kept in
+        # claude-stream.jsonl; jq tolerates non-JSON lines (-R + fromjson?) so it never
+        # breaks the pipe and kills the agent.
+        set -o pipefail
         claude -p "$(cat "$RUNNER_TEMP/prompt.md")" \
-          --output-format json \
+          --output-format stream-json --verbose \
           --max-turns "$MAX_TURNS" \
           --allowedTools "$TOOLS" \
-          > "$RUNNER_TEMP/claude-output.json" \
+          | tee "$RUNNER_TEMP/claude-stream.jsonl" \
+          | jq -R -r --unbuffered -f "$GITHUB_ACTION_PATH/progress.jq" \
           || echo "::warning::agent exited with $?"
+        # The result event has the same shape as --output-format json (used by Finish and Summary).
+        jq -R -c 'fromjson? | select(.type == "result")' "$RUNNER_TEMP/claude-stream.jsonl" \
+          | tail -n 1 > "$RUNNER_TEMP/claude-output.json"
 
     - name: Finish
       if: always()
@@ -148,7 +156,9 @@ runs:
       uses: actions/upload-artifact@v4
       with:
         name: claude-output-${{ steps.route.outputs.phase }}-${{ github.run_id }}
-        path: ${{ runner.temp }}/claude-output.json
+        path: |
+          ${{ runner.temp }}/claude-output.json
+          ${{ runner.temp }}/claude-stream.jsonl
         if-no-files-found: ignore
 
     # Without an agent run the issue is marked as failed; make the workflow run red as well.
