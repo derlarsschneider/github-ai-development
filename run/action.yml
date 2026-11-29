@@ -120,6 +120,7 @@ runs:
           | tail -n 1 > "$RUNNER_TEMP/claude-output.json"
 
     - name: Finish
+      id: finish
       if: always()
       shell: bash
       env:
@@ -166,3 +167,11 @@ runs:
       if: always() && steps.ready.outputs.agent != 'true'
       shell: bash
       run: exit 1
+
+    # An agent that stopped without a valid result (e.g. turn limit) marks the run red as well.
+    - name: Fail when the agent did not finish
+      if: always() && steps.ready.outputs.agent == 'true' && steps.finish.outputs.ok != 'true'
+      shell: bash
+      run: |
+        echo "::error::The agent did not report a valid result. See the Finish step and the issue comment."
+        exit 1

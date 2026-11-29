@@ -4,9 +4,14 @@ import { AGENT_MARKER } from './route.mjs';
 
 const DEFAULT_STATE = { phase: 'requirements', iteration: 0, resume: null };
 
-const failure = (message) => `${AGENT_MARKER}\n⚠️ **AI Development stopped:** ${message}\n\nFix the cause and set the label of the phase to retry.`;
+const wipNote = (wip) => (wip
+  ? `\n\nThe unfinished work was saved on branch \`${wip.branch}\` (commit ${wip.sha}). A retry continues from there.`
+  : '');
 
-export function planFinish(state, phase, result) {
+const failure = (message, wip) => `${AGENT_MARKER}\n⚠️ **AI Development stopped:** ${message}${wipNote(wip)}\n\nFix the cause and set the label of the phase to retry.`;
+
+// `wip` ({ branch, sha }) is set when the workflow saved the changes of an interrupted run.
+export function planFinish(state, phase, result, { wip = null } = {}) {
   const current = { ...DEFAULT_STATE, ...state };
   const removeLabel = labelFor(phase);
   const fail = (message) => ({
@@ -14,7 +19,7 @@ export function planFinish(state, phase, result) {
     removeLabel,
     addLabel: labelFor('failed'),
     markReady: false,
-    failureComment: failure(message),
+    failureComment: failure(message, wip),
   });
 
   if (!result.ok) return fail(`phase "${phase}" did not report a valid result. ${result.error}`);

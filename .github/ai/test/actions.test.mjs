@@ -51,3 +51,17 @@ test('run never trusts a leftover result file and fails visibly without an agent
 test('actions use no job context, which composite actions cannot evaluate (not even in descriptions)', () => {
   for (const f of ['route/action.yml', 'run/action.yml']) assert.doesNotMatch(read(f), /\$\{\{\s*job\./, f);
 });
+
+test('run streams agent progress and keeps the result event for Finish', () => {
+  const y = read('run/action.yml');
+  assert.ok(y.includes('--output-format stream-json --verbose'));
+  assert.ok(y.includes('progress.jq'));
+  assert.match(y, /select\(\.type == "result"\)/);
+  assert.ok(existsSync(repoPath('run/progress.jq')));
+});
+
+test('run fails visibly when the agent ran but reported no valid result', () => {
+  const y = read('run/action.yml');
+  assert.match(y, /- name: Finish\n\s+id: finish\n/);
+  assert.match(y, /if: always\(\) && steps\.ready\.outputs\.agent == 'true' && steps\.finish\.outputs\.ok != 'true'/);
+});

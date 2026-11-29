@@ -14,6 +14,8 @@ import { buildPrompt } from './lib/prompt.mjs';
 import { parseChecks, parseTools, toolsFor } from './lib/tools.mjs';
 import { usageFromClaude, readUsage, writeUsage } from './lib/usage.mjs';
 import { writeStatus } from './lib/status.mjs';
+import { shouldSaveWip, wipCommitMessage, agentStopReason } from './lib/wip.mjs';
+import { saveWip } from './lib/git.mjs';
 import * as github from './lib/github.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -101,20 +103,37 @@ function cmdTools(phase) {
 
 function cmdFinish(phase, issue) {
   const resultFile = join(process.cwd(), '.ai-result.json');
-  const result = finishResult({
+  const outputFile = join(process.env.RUNNER_TEMP ?? '.', 'claude-output.json');
+  const claudeOutput = existsSync(outputFile) ? readFileSync(outputFile, 'utf8') : null;
+  const agentRan = process.env.AI_JOB_STATUS === 'success' && !process.env.AI_SETUP_ERROR;
+  let result = finishResult({
     phase,
     jobStatus: process.env.AI_JOB_STATUS,
     setupError: process.env.AI_SETUP_ERROR,
     resultText: existsSync(resultFile) ? readFileSync(resultFile, 'utf8') : null,
   });
+  const stopReason = agentRan ? agentStopReason(claudeOutput, phase) : null;
+  if (!result.ok && stopReason) result = { ...result, error: `${result.error} (${stopReason}).` };
   log(`result: ${JSON.stringify(result)}`);
+  output({ ok: result.ok ? 'true' : 'false' });
+
+  // Keep the changes of an interrupted run, so a retry can continue from there.
+  let wip = null;
+  if (shouldSaveWip({ phase, agentRan, result })) {
+    try {
+      const saved = saveWip(branchFor(issue), wipCommitMessage(phase, result.error));
+      if (saved) wip = { branch: branchFor(issue), sha: saved.sha };
+      log(saved ? `unfinished work saved as ${saved.sha} on ${branchFor(issue)}` : 'no unfinished work to save');
+    } catch (e) {
+      log(`could not save unfinished work: ${e.message}`);
+    }
+  }
 
   // Re-read right before writing so agent edits to the description are kept.
   const { body } = github.getIssue(issue);
-  const plan = planFinish(readState(body), phase, result);
+  const plan = planFinish(readState(body), phase, result, { wip });
   if (hasAiBlock(body)) {
-    const outputFile = join(process.env.RUNNER_TEMP ?? '.', 'claude-output.json');
-    const usage = usageFromClaude(existsSync(outputFile) ? readFileSync(outputFile, 'utf8') : null);
+    const usage = usageFromClaude(claudeOutput);
     const rows = [...readUsage(body), { role: ROLES[phase].name, result: result.ok ? result.status : 'failed', ...usage }];
     github.setIssueBody(issue, withStatus(writeUsage(writeState(body, plan.state), rows), issue, plan.state));
   }
