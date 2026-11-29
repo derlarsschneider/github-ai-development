@@ -56,3 +56,17 @@ test('template names every phase in the run name', () => {
   const y = read('templates/workflows/ai-development.yml');
   assert.ok(y.includes("github.event.label.name == 'ai:security' && 'Security Reviewer'"));
 });
+
+test('run streams agent progress and keeps the result event for Finish', () => {
+  const y = read('run/action.yml');
+  assert.ok(y.includes('--output-format stream-json --verbose'));
+  assert.ok(y.includes('progress.jq'));
+  assert.match(y, /select\(\.type == "result"\)/);
+  assert.ok(existsSync(repoPath('run/progress.jq')));
+});
+
+test('run fails visibly when the agent ran but reported no valid result', () => {
+  const y = read('run/action.yml');
+  assert.match(y, /- name: Finish\n\s+id: finish\n/);
+  assert.match(y, /if: always\(\) && steps\.ready\.outputs\.agent == 'true' && steps\.finish\.outputs\.ok != 'true'/);
+});

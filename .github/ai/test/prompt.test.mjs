@@ -65,3 +65,15 @@ test('requirements prompt neither lists nor needs project checks', () => {
   assert.doesNotMatch(buildPrompt('requirements', ctx, rolesDir), /Project checks/);
   assert.doesNotThrow(() => buildPrompt('requirements', { ...ctx, checks: [] }, rolesDir));
 });
+
+test('context names the turn limit of the role', () => {
+  assert.ok(buildPrompt('develop', ctx, rolesDir).includes('- Turn limit: 60 tool calls'));
+  assert.ok(buildPrompt('review', ctx, rolesDir).includes('- Turn limit: 30 tool calls'));
+});
+
+test('common rules steer file changes to the file tools and forbid shell chains', () => {
+  const c = read('_common.md');
+  for (const word of ['`Write`', '`Edit`', 'Never use `cd`', 'No command chains', 'no pipes', '`timeout <seconds>`', '`wip:`']) {
+    assert.ok(c.includes(word), word);
+  }
+});

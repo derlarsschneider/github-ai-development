@@ -14,6 +14,20 @@ You receive only the repository, the issue number and the branch. Fetch everythi
 - `CLAUDE.md` (if present): the project's conventions and setup steps (languages, frameworks, how to create missing scaffolding, how to start local services). Follow them.
 - The project checks listed under "Context of this run": the commands that decide whether the code is clean and the tests pass.
 
+## Working within your turn limit
+
+Your run has a hard limit of tool calls (see "Turn limit" under "Context of this run"). When it is reached, you are stopped immediately and your result counts as failed. A denied command also costs a turn. So:
+
+- **Files: use the tools, not the shell.** Read files with `Read`, `Glob` and `Grep`. Create and change files only with `Write` and `Edit`, never with `cat >`, heredocs, `echo >`, `sed -i`, `python` or similar. Directories are created automatically by `Write`.
+- **Bash only runs commands whose prefix is allowed** (your allowed tools). Everything else is denied. Run one plain command per call:
+  - You already are in the repository root. Never use `cd`.
+  - No command chains (`;`, `&&`, `||`), no pipes (`|`), no redirections (`>`, `2>&1`) and no subshells. Read long output as it is.
+  - Never write outside the repository (e.g. `/tmp`).
+- If a command is denied, do not retry variants of it. Use the allowed form or a file tool.
+- **Hanging commands:** if a command (e.g. a test run) might not terminate, prefix it with `timeout <seconds>`, e.g. `timeout 300 <check command>`. If a test hangs, fix the test instead of waiting for it again.
+- **Local services** that `CLAUDE.md` mentions (e.g. a database) are usually already started by the workflow's setup steps. Check their status before starting them, and never restart them without need.
+- **Save progress early** (roles that change files in the repository): commit and push after every meaningful step instead of only at the end, so an interrupted run loses little. If the workflow stops a run, it commits and pushes the unfinished changes as a commit starting with `wip:`. If you find such a commit on the branch, an earlier run was interrupted: continue from there.
+
 ## Language
 
 - Code, identifiers, commit messages and branch names are always in **English**.

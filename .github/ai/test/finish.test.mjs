@@ -94,3 +94,11 @@ test('resume returns to the remembered phase', () => {
 test('resume without remembered phase falls back to requirements', () => {
   assert.equal(planResume(null).addLabel, 'ai:requirements');
 });
+
+test('failure comment says where the unfinished work was saved', () => {
+  const failed = { ok: false, error: 'Result file .ai-result.json is missing' };
+  const p = planFinish(st('develop'), 'develop', failed, { wip: { branch: 'ai/issue-7', sha: 'abc1234' } });
+  assert.match(p.failureComment, /`ai\/issue-7`/);
+  assert.match(p.failureComment, /abc1234/);
+  assert.doesNotMatch(planFinish(st('develop'), 'develop', failed).failureComment, /saved on branch/);
+});

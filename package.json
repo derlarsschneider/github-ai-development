@@ -8,6 +8,6 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test '.github/ai/test/**/*.test.mjs'"
+    "test": "node --test '.github/ai/test/**/*.test.mjs' '.github/release/test/**/*.test.mjs'"
   }
 }
