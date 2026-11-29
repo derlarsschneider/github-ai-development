@@ -1,0 +1,46 @@
+# After a merge into main: tag the merge commit according to the PR's release label.
+#   release:breaking → vX+1.0.0   release:feature → vX.Y+1.0   release:fix → vX.Y.Z+1   release:none → no tag
+# The major tag (e.g. v1) is moved to the new release, so consumers using @v1 get it.
+name: Release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: version
+        env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node .github/release/version.mjs next "$LABELS" $(git tag --list 'v*')
+      - if: steps.version.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          MAJOR: ${{ steps.version.outputs.major }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          git tag "$VERSION" "$SHA"
+          git tag -f "$MAJOR" "$SHA"
+          git push origin "refs/tags/$VERSION"
+          git push -f origin "refs/tags/$MAJOR"
+          gh release create "$VERSION" --verify-tag --title "$VERSION" --generate-notes
+          echo "Released $VERSION, $MAJOR now points to $SHA" >> "$GITHUB_STEP_SUMMARY"

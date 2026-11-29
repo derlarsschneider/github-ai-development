@@ -1,0 +1,24 @@
+# Every PR must say whether it is a release and how big: exactly one release:* label.
+# Make the job "Release label" a required status check of main, so a PR cannot be merged without it.
+name: Release label
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release-label:
+    name: Release label
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - env:
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node .github/release/version.mjs check "$LABELS"
