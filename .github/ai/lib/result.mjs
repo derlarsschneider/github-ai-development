@@ -1,5 +1,6 @@
 // Validates the .ai-result.json an agent writes at the end of its run.
 import { ROLES } from './model.mjs';
+import { parseFollowUpFields, FOLLOW_UP_PHASES } from './follow-ups.mjs';
 
 export function parseResult(text, phase) {
   if (text == null) return { ok: false, error: 'Result file .ai-result.json is missing' };
@@ -21,7 +22,10 @@ export function parseResult(text, phase) {
   if (typeof data.summary !== 'string' || !data.summary.trim()) {
     return { ok: false, error: 'Result file has no summary' };
   }
-  return { ok: true, status: data.status, summary: data.summary };
+  const fields = parseFollowUpFields(data, phase);
+  if (fields.error) return { ok: false, error: fields.error };
+  const result = { ok: true, status: data.status, summary: data.summary };
+  return FOLLOW_UP_PHASES.includes(phase) ? { ...result, ...fields } : result;
 }
 
 // Used when a setup step of the project failed before the agent could start.

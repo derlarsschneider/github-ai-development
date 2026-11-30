@@ -29,6 +29,37 @@ test('blocked is allowed for reviewers only', () => {
   assert.equal(parseResult('{"status":"blocked","summary":"x"}', 'test').ok, false);
 });
 
+const withFollowUps = (extra) => JSON.stringify({ status: 'approved', summary: 'x', ...extra });
+
+test('reviewers may report follow-ups and resolved follow-ups', () => {
+  const r = parseResult(withFollowUps({ followUps: [{ title: 'T', body: 'B', severity: 'medium' }], resolvedFollowUps: ['F1'] }), 'review');
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.followUps, [{ title: 'T', body: 'B', severity: 'medium' }]);
+  assert.deepEqual(r.resolved, ['F1']);
+});
+
+test('results without follow-ups have empty lists', () => {
+  const r = parseResult(withFollowUps({}), 'security');
+  assert.deepEqual([r.followUps, r.resolved], [[], []]);
+});
+
+test('invalid follow-ups are rejected', () => {
+  for (const extra of [
+    { followUps: {} },
+    { followUps: [{ title: '', body: 'B' }] },
+    { followUps: [{ title: 'T', body: 'B', severity: 'urgent' }] },
+    { resolvedFollowUps: ['x1'] },
+  ]) {
+    assert.equal(parseResult(withFollowUps(extra), 'review').ok, false, JSON.stringify(extra));
+  }
+});
+
+test('only reviewers may report follow-ups', () => {
+  const r = parseResult(JSON.stringify({ status: 'tests_passed', summary: 'x', followUps: [] }), 'test');
+  assert.equal(r.ok, false);
+  assert.match(r.error, /followUps/);
+});
+
 test('missing summary is rejected', () => {
   assert.equal(parseResult('{"status":"done"}', 'develop').ok, false);
 });
