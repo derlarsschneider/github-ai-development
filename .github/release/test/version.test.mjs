@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { releaseBump, latestVersion, nextVersion, maintenanceMajor } from '../version.mjs';
+import { releaseBump, latestVersion, nextVersion, maintenanceMajor, expectedMajor, actionRefErrors } from '../version.mjs';
 
 const script = fileURLToPath(new URL('../version.mjs', import.meta.url));
 
@@ -69,4 +69,27 @@ test('breaking changes are only allowed on main', () => {
 test('cli computes the version for a maintenance branch', () => {
   const out = execFileSync('node', [script, 'next', '["release:fix"]', 'v1.x', ...tags], { encoding: 'utf8', env: { ...process.env, GITHUB_OUTPUT: '' } });
   assert.match(out, /version=v1\.1\.2\nmajor=v1\nprevious=v1\.1\.1\nlatest=false/);
+});
+
+test('consumers must reference the major version this PR releases into', () => {
+  assert.equal(expectedMajor(tags, 'patch', 'main'), 2);
+  assert.equal(expectedMajor(tags, null, 'main'), 2);
+  assert.equal(expectedMajor(tags, 'major', 'main'), 3);
+  assert.equal(expectedMajor(tags, 'minor', 'v1.x'), 1);
+  assert.equal(expectedMajor([], 'minor', 'v3.x'), 3);
+  assert.equal(expectedMajor([], 'minor', 'main'), null);
+});
+
+test('route and run references in consumer files must use the expected major', () => {
+  const ok = 'uses: o/github-ai-development/route@v2\n  uses: o/github-ai-development/run@v2';
+  assert.deepEqual(actionRefErrors({ 'a.yml': ok }, 2), []);
+  const errors = actionRefErrors({ 'a.yml': ok.replace('run@v2', 'run@v1'), 'README.md': 'no refs' }, 2);
+  assert.equal(errors.length, 2);
+  assert.match(errors[0], /a\.yml: run@v1, expected @v2/);
+  assert.match(errors[1], /README\.md: no route\/run reference/);
+});
+
+test('cli check fails when the template references an outdated major version', () => {
+  assert.throws(() => execFileSync('node', [script, 'check', '["release:fix"]', 'main', 'v99', 'v99.0.0'], { encoding: 'utf8', stdio: 'pipe' }), (e) => /expected @v99/.test(e.stdout));
+  assert.match(execFileSync('node', [script, 'check', '["release:fix"]', 'main'], { encoding: 'utf8' }), /release label ok/);
 });

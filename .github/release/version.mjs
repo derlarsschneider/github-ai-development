@@ -3,9 +3,10 @@
 // which decides the next version tag after the merge.
 // main carries the newest major version; a maintenance branch vN.x (e.g. v1.x) carries major N.
 // Usage:
-//   node version.mjs check '<labels as JSON array>' <base branch>           fails unless the release label is valid
+//   node version.mjs check '<labels as JSON array>' <base branch> [tags…]   fails unless the release label is valid and,
+//                                                                           with tags, template and README use the right @vN
 //   node version.mjs next  '<labels as JSON array>' <base branch> [tags…]   prints version=, major=, previous=, latest= (empty for release:none)
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const RELEASE_LABELS = {
@@ -59,6 +60,36 @@ export function nextVersion(tags, bump, base = 'main') {
   return { version: `v${next.join('.')}`, major: `v${next[0]}`, previous: hasPrevious ? `v${current.join('.')}` : '', latest: line === null };
 }
 
+// Files that show consumers how to reference the route and run actions.
+export const CONSUMER_FILES = ['templates/workflows/ai-development.yml', 'README.md'];
+
+// Major version consumers must reference once this PR is released: the next one for a breaking
+// change, otherwise the current one of the branch. null before the first release on main.
+export function expectedMajor(tags, bump, base = 'main') {
+  const line = maintenanceMajor(base);
+  const [current] = latestVersion(tags, line);
+  if (line === null && current === 0) return null;
+  return bump === 'major' ? current + 1 : current;
+}
+
+// Errors for route/run references in { path: text } that do not use @v<major>.
+export function actionRefErrors(files, major) {
+  const errors = [];
+  for (const [path, text] of Object.entries(files)) {
+    const refs = [...text.matchAll(/github-ai-development\/(route|run)@([^\s'"]+)/g)];
+    if (!refs.length) errors.push(`${path}: no route/run reference found`);
+    for (const [, action, ref] of refs) {
+      if (ref !== `v${major}`) errors.push(`${path}: ${action}@${ref}, expected @v${major}`);
+    }
+  }
+  return errors;
+}
+
+function readConsumerFiles() {
+  const root = new URL('../../', import.meta.url);
+  return Object.fromEntries(CONSUMER_FILES.map((f) => [f, readFileSync(new URL(f, root), 'utf8')]));
+}
+
 function main([command, labelsJson, base, ...tags]) {
   const { bump, error } = releaseBump(JSON.parse(labelsJson ?? '[]'), base);
   if (error) {
@@ -66,6 +97,12 @@ function main([command, labelsJson, base, ...tags]) {
     process.exit(1);
   }
   if (command === 'check') {
+    const major = expectedMajor(tags, bump, base);
+    const errors = major === null ? [] : actionRefErrors(readConsumerFiles(), major);
+    if (errors.length) {
+      console.log(`::error::Update the action references to @v${major}: ${errors.join('; ')}`);
+      process.exit(1);
+    }
     console.log(`release label ok (${bump ?? 'no release'})`);
     return;
   }
