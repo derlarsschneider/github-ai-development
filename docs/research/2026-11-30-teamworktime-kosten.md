@@ -165,7 +165,7 @@ Gerechnet mit den Listenpreisen von `claude-sonnet-5-5`: Eingabe 2 $, Ausgabe 10
 | Hebel | Erwartete Wirkung | Entscheidung |
 |---|---|---|
 | 5-Minuten- statt 1-Stunden-TTL für den Prompt-Cache | −4,30 $ (−17 %), kein Qualitätsverlust | **umsetzen** (Issue #15 in diesem Repository) |
-| Weniger Turns (Kontext vorab sammeln, parallele Lesezugriffe, Befehlsregeln lockern) | unsicher, grob −1 bis −2 $ bei Lese- und Ausgabekosten | **offen**, erst messen |
+| Weniger Turns (Kontext vorab sammeln, parallele Lesezugriffe, Befehlsregeln lockern) | unsicher, grob −1 bis −2 $ bei Lese- und Ausgabekosten | abgelehnt: geringe Wirkung, widerspricht bewusst gesetzten Befehlsregeln |
 | Ausgabe der Prüfrollen über Effort senken | gering; riskiert die Qualität der Prüfrollen | abgelehnt |
 | Kleineres Modell (Haiku 5.5) für einzelne Rollen | groß; Qualitätsrisiko | abgelehnt |
 
