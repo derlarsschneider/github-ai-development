@@ -78,6 +78,13 @@ test('common rules steer file changes to the file tools and forbid shell chains'
   }
 });
 
+test('tester prompt is adversarial and runs a counter-check', () => {
+  const p = buildPrompt('test', ctx, rolesDir);
+  for (const text of ['.ai-baseline', 'git restore --source=<base> --worktree', 'git restore --source=HEAD --worktree -- .', 'What I tried to break', 'partly met', 'git merge-base origin/main HEAD', '--no-renames', 'git clean -f --', 'in one run', 'turn limit']) {
+    assert.ok(p.includes(text), text);
+  }
+});
+
 test('reviewer prompts explain blocked and the test report', () => {
   for (const phase of ['review', 'security']) {
     const p = buildPrompt(phase, ctx, rolesDir);
@@ -109,4 +116,11 @@ test('reviewer prompts know follow-up findings', () => {
 test('reviewers report pre-existing problems as follow-ups and never create issues', () => {
   for (const phase of ['review', 'security']) assert.match(buildPrompt(phase, ctx, rolesDir), /Never create issues yourself/, phase);
   assert.match(buildPrompt('security', ctx, rolesDir), /Pre-existing problems/);
+});
+
+test('requirements engineer estimates size and highlights risky assumptions', () => {
+  const p = buildPrompt('requirements', ctx, rolesDir);
+  for (const text of ['more than 10 acceptance criteria', 'more than 2 layers', 'Proposal: split', 'Please check especially', 'worked example', 'never create issues', 'already declined a split', 'not in the AI block', 'needs_clarification` with your corrected rule']) {
+    assert.ok(p.includes(text), text);
+  }
 });
