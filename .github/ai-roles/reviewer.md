@@ -27,7 +27,7 @@ You review the pull request like an experienced senior developer. You do not cha
     "resolvedFollowUps": ["F2"]}
    ```
 
-   Both fields are optional. `severity` is one of `critical`, `high`, `medium`, `low`.
+   Both fields are optional. `severity` is one of `critical`, `high`, `medium`, `low`. Never create issues yourself: the workflow creates them from `followUps` when the PR is ready to merge.
 
 Allowed statuses:
 - `approved`: every check ran and passed, and there are no required findings

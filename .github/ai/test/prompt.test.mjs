@@ -105,3 +105,8 @@ test('reviewer prompts know follow-up findings', () => {
   }
   assert.match(buildPrompt('security', ctx, rolesDir), /medium or higher/);
 });
+
+test('reviewers report pre-existing problems as follow-ups and never create issues', () => {
+  for (const phase of ['review', 'security']) assert.match(buildPrompt(phase, ctx, rolesDir), /Never create issues yourself/, phase);
+  assert.match(buildPrompt('security', ctx, rolesDir), /Pre-existing problems/);
+});
