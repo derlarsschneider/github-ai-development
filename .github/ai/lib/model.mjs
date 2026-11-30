@@ -48,7 +48,7 @@ export const ROLES = {
     prompt: 'reviewer.md',
     maxTurns: 30,
     tools: REVIEW,
-    statuses: ['approved', 'changes_requested'],
+    statuses: ['approved', 'changes_requested', 'blocked'],
   },
   security: {
     name: 'Security Reviewer',
@@ -56,7 +56,7 @@ export const ROLES = {
     prompt: 'security-reviewer.md',
     maxTurns: 30,
     tools: REVIEW,
-    statuses: ['approved', 'changes_requested'],
+    statuses: ['approved', 'changes_requested', 'blocked'],
   },
 };
 
@@ -64,8 +64,8 @@ const TRANSITIONS = {
   requirements: { done: 'develop', needs_clarification: 'needs-human' },
   develop: { done: 'test', needs_clarification: 'needs-human' },
   test: { tests_passed: 'review', tests_failed: 'develop' },
-  review: { approved: 'security', changes_requested: 'develop' },
-  security: { approved: 'ready-to-merge', changes_requested: 'develop' },
+  review: { approved: 'security', changes_requested: 'develop', blocked: 'needs-human' },
+  security: { approved: 'ready-to-merge', changes_requested: 'develop', blocked: 'needs-human' },
 };
 
 export function labelFor(phase) {

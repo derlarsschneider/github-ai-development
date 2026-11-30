@@ -39,6 +39,7 @@ jobs:
 
       # --- Project environment: replace with your own setup (runs only when an agent runs) ---
       # Example for Flutter. Use any setup action, `services:` or `run:` steps your project needs.
+      # Start every service the checks need (e.g. a local database) here: the reviewers can run the checks but cannot start services.
       - if: steps.ai.outputs.run == 'true'
         uses: subosito/flutter-action@v2
         with:

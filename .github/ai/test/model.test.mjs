@@ -23,6 +23,8 @@ const table = [
   ['review', 'changes_requested', 'develop'],
   ['security', 'approved', 'ready-to-merge'],
   ['security', 'changes_requested', 'develop'],
+  ['review', 'blocked', 'needs-human'],
+  ['security', 'blocked', 'needs-human'],
 ];
 for (const [phase, status, next] of table) {
   test(`transition ${phase}/${status} -> ${next}`, () => {
@@ -48,6 +50,11 @@ test('transition throws on a status the phase does not know', () => {
   assert.throws(() => transition('test', 'approved'));
 });
 
+test('only the reviewers know blocked', () => {
+  assert.throws(() => transition('test', 'blocked'));
+  assert.throws(() => transition('develop', 'blocked'));
+});
+
 test('labelFor maps phases and terminal states to labels', () => {
   assert.equal(labelFor('develop'), 'ai:develop');
   assert.equal(labelFor('needs-human'), 'ai:needs-human');
@@ -68,8 +75,8 @@ test('role statuses match the transition table', () => {
   assert.deepEqual(ROLES.requirements.statuses, ['done', 'needs_clarification']);
   assert.deepEqual(ROLES.develop.statuses, ['done', 'needs_clarification']);
   assert.deepEqual(ROLES.test.statuses, ['tests_passed', 'tests_failed']);
-  assert.deepEqual(ROLES.review.statuses, ['approved', 'changes_requested']);
-  assert.deepEqual(ROLES.security.statuses, ['approved', 'changes_requested']);
+  assert.deepEqual(ROLES.review.statuses, ['approved', 'changes_requested', 'blocked']);
+  assert.deepEqual(ROLES.security.statuses, ['approved', 'changes_requested', 'blocked']);
   assert.deepEqual(PHASES.map((p) => ROLES[p].maxTurns), [30, 60, 40, 30, 30]);
 });
 

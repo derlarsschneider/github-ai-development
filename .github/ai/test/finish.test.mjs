@@ -73,6 +73,20 @@ test('security findings beyond max iterations fail', () => {
   assert.equal(p.addLabel, 'ai:failed');
 });
 
+for (const [phase, iteration] of [['review', 5], ['security', 2]]) {
+  test(`blocked ${phase} waits for a human without counting an iteration`, () => {
+    const p = planFinish(st(phase, iteration), phase, ok('blocked'));
+    assert.equal(p.addLabel, 'ai:needs-human');
+    assert.equal(p.removeLabel, `ai:${phase}`);
+    assert.deepEqual(p.state, st('needs-human', iteration, phase));
+    assert.equal(p.failureComment, null);
+    assert.equal(p.markReady, false);
+    const r = planResume(p.state);
+    assert.equal(r.addLabel, `ai:${phase}`);
+    assert.deepEqual(r.state, st(phase, iteration));
+  });
+}
+
 test('invalid result fails with the error in the comment', () => {
   const p = planFinish(st('develop'), 'develop', { ok: false, error: 'Result file .ai-result.json is missing' });
   assert.equal(p.addLabel, 'ai:failed');
