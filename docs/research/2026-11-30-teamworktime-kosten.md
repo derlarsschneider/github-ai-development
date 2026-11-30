@@ -127,15 +127,47 @@ Bezahlt wird das Abo, die Beträge oben sind API-Äquivalente. GitHub Actions bl
 26 offene Issues (17 Features, 9 aus der Retrospektive) × 1,34–1,61 USD = **35–42 USD**. Die Security-Phase aus v2 kostet etwa 0,19 USD pro Issue zusätzlich. Mit Nacharbeitsrunden wie bei #40 eher 50 USD. Die Rechnungsstrecke (#17–#27) ist fachlich anspruchsvoll und dürfte über dem Schnitt liegen.
 
 **Was treibt die Kosten technisch?**
-Kontext, nicht Ausgabe: 94 % der Eingabe-Tokens sind Cache-Lesezugriffe, weil jede Rolle Issue, Diff, Code und Projektregeln in vielen kleinen Turns liest. Weniger Turns senken die Kosten stärker als kürzere Antworten.
+Vor allem das Cache-Schreiben (45 %) und die Ausgabe (38 %). Die Cache-Lesezugriffe machen 94 % der Eingabe-Tokens aus, aber nur 17 % der Kosten. Siehe „Kostenzusammensetzung“.
 
 **Wo liegt das Sparpotenzial?**
-1. Zu große Issues vor dem Developer-Lauf teilen. Allein #39 kostete so viel wie zwei normale Issues (Issue #12 in diesem Repository).
-2. Die Tester-Rolle: 17 % der Kosten bei bisher geringer Wirkung. Sie wird entweder wirksamer (Issue #9 in diesem Repository) oder günstiger, etwa mit einem kleineren Modell.
-3. Prüfrollen mit kleinerem Modell bei kleinen Issues, weil ihre Fixkosten bei Issues wie #28 den Großteil ausmachen.
+1. Prompt-Cache mit 5-Minuten-TTL statt 1 Stunde: etwa −4,30 USD (−17 %) ohne Qualitätsverlust (Issue #15 in diesem Repository).
+2. Zu große Issues vor dem Developer-Lauf teilen. Allein #39 kostete so viel wie zwei normale Issues (Issue #12 in diesem Repository).
+3. Die Tester-Rolle wirksamer machen (Issue #9 in diesem Repository). 17 % der Kosten bei bisher geringer Wirkung.
 
 **Lohnt sich Nacharbeit?**
 Bei #40 ja. 1,79 USD für zwei vor dem Merge gefundene Fehler sind günstiger als Fehler nach dem Merge. Die drei Produktionsfehler aus PR 32 kosteten keine Agent-Kosten, aber drei Fix-PRs von Hand.
+
+## Kostenzusammensetzung
+
+Gerechnet mit den Listenpreisen von `claude-sonnet-5-5`: Eingabe 2 $, Ausgabe 10 $, Cache lesen 0,10 $, Cache schreiben mit 1-Stunden-TTL 4 $ (2× Eingabe) pro Mio. Tokens. Die Summe reproduziert die gemeldeten 25,71 USD exakt. Alle Cache-Schreibvorgänge liefen mit 1-Stunden-TTL (`cacheCreationEphemeral1hInputTokens`).
+
+| Posten | Tokens | Kosten | Anteil |
+|---|---:|---:|---:|
+| Cache schreiben (1 h) | 2,9 Mio. | 11,55 $ | 45 % |
+| Ausgabe | 0,97 Mio. | 9,72 $ | 38 % |
+| Cache lesen | 44,3 Mio. | 4,43 $ | 17 % |
+| Eingabe ohne Cache | 2 Tsd. | 0,00 $ | 0 % |
+
+| Rolle | Turns pro Lauf | Cache lesen pro Turn | Cache schreiben pro Lauf | Ausgabe pro Lauf |
+|---|---:|---:|---:|---:|
+| Requirements Engineer | 12 | 20 Tsd. | 23 Tsd. | 7,9 Tsd. |
+| Developer | 40 | 34 Tsd. | 65 Tsd. | 27,6 Tsd. |
+| Tester | 18 | 20 Tsd. | 32 Tsd. | 8,1 Tsd. |
+| Reviewer | 16 | 20 Tsd. | 29 Tsd. | 6,3 Tsd. |
+| Security Reviewer | 12 | 22 Tsd. | 34 Tsd. | 3,5 Tsd. |
+
+- **Cache lesen ist kein Problem.** Ohne Cache kosteten dieselben 44 Mio. Tokens zum Eingabepreis rund 89 USD statt 4,43 USD.
+- **Cache schreiben ist der größte Posten.** Claude Code fordert bei Abo-Nutzung automatisch die 1-Stunden-TTL an. Innerhalb eines Laufs liegen die Turns aber Sekunden auseinander, und jede Rolle startet in einer frischen VM. Die 5-Minuten-TTL (1,25× Eingabe) reicht. Etwa 20 Tsd. Tokens pro Lauf sind Grundkontext (System-Prompt und Werkzeuge von Claude Code), der in jeder neuen VM neu geschrieben wird.
+- **Cache lesen wächst mit den Turns.** Jeder Turn liest den bisherigen Kontext erneut. Weniger Turns pro Lauf senken die Lesekosten proportional.
+
+### Entscheidungen zu den Kostenhebeln (30.11.2026)
+
+| Hebel | Erwartete Wirkung | Entscheidung |
+|---|---|---|
+| 5-Minuten- statt 1-Stunden-TTL für den Prompt-Cache | −4,30 $ (−17 %), kein Qualitätsverlust | **umsetzen** (Issue #15 in diesem Repository) |
+| Weniger Turns (Kontext vorab sammeln, parallele Lesezugriffe, Befehlsregeln lockern) | unsicher, grob −1 bis −2 $ bei Lese- und Ausgabekosten | **offen**, erst messen |
+| Ausgabe der Prüfrollen über Effort senken | gering; riskiert die Qualität der Prüfrollen | abgelehnt |
+| Kleineres Modell (Haiku 5.5) für einzelne Rollen | groß; Qualitätsrisiko | abgelehnt |
 
 ## Empfehlungen
 
