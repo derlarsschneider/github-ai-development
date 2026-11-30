@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { shouldSaveWip, wipCommitMessage, agentStopReason } from '../lib/wip.mjs';
-import { saveWip } from '../lib/git.mjs';
+import { saveWip, BASELINE_MARKER } from '../lib/git.mjs';
 
 const failed = { ok: false, error: 'Result file .ai-result.json is missing' };
 
@@ -100,6 +100,79 @@ test('saveWip does nothing without changes or new commits', () => {
   try {
     assert.equal(inRepo(work, () => saveWip('ai/issue-1', 'wip: test')), null);
     assert.equal(run(remote, 'branch', '--list', 'ai/issue-1'), '');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The issue branch changes a.txt and adds new.txt on top of main.
+function branchWithFeature() {
+  const repo = repoWithRemote();
+  const { work, run } = repo;
+  writeFileSync(join(work, 'a.txt'), 'b\n');
+  writeFileSync(join(work, 'new.txt'), 'n\n');
+  run(work, 'add', '-A');
+  run(work, 'commit', '-q', '-m', 'feature');
+  run(work, 'push', '-q', 'origin', 'ai/issue-1');
+  return repo;
+}
+
+// What the Tester's counter-check leaves behind when the run stops in the middle of it.
+function startCounterCheck({ work, run }) {
+  writeFileSync(join(work, BASELINE_MARKER), 'counter-check running\n');
+  run(work, 'restore', '--source=main', '--worktree', '--', 'a.txt', 'new.txt');
+}
+
+test('saveWip discards a counter-check in progress and keeps untracked files', () => {
+  const repo = branchWithFeature();
+  const { dir, remote, work, run } = repo;
+  try {
+    startCounterCheck(repo);
+    writeFileSync(join(work, 'extra.test.txt'), 'x\n');
+    writeFileSync(join(work, 'staged.test.txt'), 's\n');
+    run(work, 'add', 'staged.test.txt');
+
+    assert.equal(inRepo(work, () => saveWip('ai/issue-1', 'wip: x')), null);
+    assert.equal(readFileSync(join(work, 'a.txt'), 'utf8'), 'b\n');
+    assert.ok(existsSync(join(work, 'new.txt')));
+    assert.ok(existsSync(join(work, 'extra.test.txt')));
+    assert.ok(!existsSync(join(work, BASELINE_MARKER)));
+    assert.equal(run(remote, 'log', '-1', '--format=%s', 'ai/issue-1'), 'feature');
+    assert.equal(run(remote, 'show', 'ai/issue-1:a.txt'), 'b');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('saveWip still pushes commits made before the counter-check', () => {
+  const repo = branchWithFeature();
+  const { dir, remote, work, run } = repo;
+  try {
+    writeFileSync(join(work, 'a.test.txt'), 'attack\n');
+    run(work, 'add', 'a.test.txt');
+    run(work, 'commit', '-q', '-m', 'test: attack');
+    startCounterCheck(repo);
+
+    const saved = inRepo(work, () => saveWip('ai/issue-1', 'wip: x'));
+    assert.equal(saved.committed, false);
+    assert.equal(run(remote, 'log', '-1', '--format=%s', 'ai/issue-1'), 'test: attack');
+    assert.equal(run(remote, 'show', 'ai/issue-1:a.txt'), 'b');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('saveWip ignores a marker that was committed by mistake', () => {
+  const { dir, remote, work, run } = branchWithFeature();
+  try {
+    writeFileSync(join(work, BASELINE_MARKER), 'oops\n');
+    run(work, 'add', '-f', BASELINE_MARKER);
+    run(work, 'commit', '-q', '-m', 'oops');
+    writeFileSync(join(work, 'a.txt'), 'c\n');
+
+    const saved = inRepo(work, () => saveWip('ai/issue-1', 'wip: x'));
+    assert.equal(saved.committed, true);
+    assert.equal(run(remote, 'show', 'ai/issue-1:a.txt'), 'c');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

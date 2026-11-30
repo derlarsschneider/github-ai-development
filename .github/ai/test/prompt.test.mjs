@@ -78,6 +78,13 @@ test('common rules steer file changes to the file tools and forbid shell chains'
   }
 });
 
+test('tester prompt is adversarial and runs a counter-check', () => {
+  const p = buildPrompt('test', ctx, rolesDir);
+  for (const text of ['.ai-baseline', 'git restore --source=<base> --worktree', 'git restore --source=HEAD --worktree -- .', 'What I tried to break', 'partly met', 'git merge-base origin/main HEAD', '--no-renames', 'git clean -f --', 'in one run', 'turn limit']) {
+    assert.ok(p.includes(text), text);
+  }
+});
+
 test('reviewer prompts explain blocked and the test report', () => {
   for (const phase of ['review', 'security']) {
     const p = buildPrompt(phase, ctx, rolesDir);
