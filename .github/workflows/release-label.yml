@@ -7,7 +7,7 @@ name: Release label
 on:
   pull_request:
     types: [opened, reopened, synchronize, labeled, unlabeled]
-    branches: [main]
+    branches: [main, 'v*.x']
 
 permissions:
   contents: read
@@ -32,9 +32,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.ref }}
         run: |
           labels=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels --jq '[.labels[].name]')
-          if message=$(node .github/release/version.mjs check "$labels"); then state=success; else state=failure; fi
+          if message=$(node .github/release/version.mjs check "$labels" "$BASE"); then state=success; else state=failure; fi
           echo "$message"
           gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
             -f state="$state" \
