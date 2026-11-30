@@ -97,3 +97,11 @@ test('reviewers verify ticked criteria and do not block on failures the change c
     assert.match(p, /cannot start or inspect services/, phase);
   }
 });
+
+test('reviewer prompts know follow-up findings', () => {
+  for (const phase of ['review', 'security']) {
+    const p = buildPrompt(phase, ctx, rolesDir);
+    for (const text of ['**follow-up**', 'followUps', 'resolvedFollowUps', 'Follow-ups']) assert.ok(p.includes(text), `${phase}: ${text}`);
+  }
+  assert.match(buildPrompt('security', ctx, rolesDir), /medium or higher/);
+});
