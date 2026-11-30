@@ -6,6 +6,7 @@ Hier liegen Auswertungen darüber, wie gut der KI-Entwicklungsablauf in echten P
 
 | Datum | Auswertung | Projekt | Workflow-Version | Zeitraum | Folge-Issues |
 |---|---|---|---|---|---|
+| 2026-11-30 | [Kosten der Agenten TeamWorkTime](2026-11-30-teamworktime-kosten.md) | TeamWorkTime | v1, #40 mit v2 | 22.–30.11.2026, 16 Issues, 75 Agent-Läufe | – |
 | 2026-11-30 | [Agenten-Retrospektive TeamWorkTime](2026-11-30-teamworktime-agenten-retrospektive.md) | TeamWorkTime | v1 (ohne Security-Phase) | 22.–30.11.2026, 15 KI-PRs | #7–#13, TeamWorkTime#59–#67 |
 
 ## Regeln
@@ -31,6 +32,10 @@ Hier liegen Auswertungen darüber, wie gut der KI-Entwicklungsablauf in echten P
 | Review-Hinweise, die auf `main` noch offen sind | Stichprobe im Code |
 | Freigaben ohne Änderung (`/approve` ohne Feedback) | Issue-Kommentare |
 | Zeit von PR-Eröffnung bis Merge (Median) | `createdAt` / `mergedAt` |
+| Kosten gesamt, je Issue, je Rolle, je Lauf (API-Äquivalent) | Workflow-Artefakte `claude-output-<phase>-<run>`: `total_cost_usd`; die Usage-Tabelle im Issue nur zur Gegenprüfung |
+| Kosten pro Stunde Agent-Laufzeit und pro Kalendertag | `duration_ms` aus denselben Artefakten |
+| Kosten ohne Ergebnis (Abbrüche, Blockaden) und Nacharbeit | Läufe mit `subtype` ≠ `success` bzw. Iterationen nach Rückläufern |
+| Runner-Minuten, davon abgerechnet | `GET actions/runs/<id>/timing` |
 
 ## Vorlage
 

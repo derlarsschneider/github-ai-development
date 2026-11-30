@@ -224,5 +224,5 @@ Requirements ──▶ Developer ──▶ Tester ──▶ Reviewer ──▶ S
 - Ein Projekt, 15 KI-PRs, eine Woche. Die Rollen liefen in v1 ohne Security-Phase.
 - Fehler im KI-Code, die noch niemand bemerkt hat, sind nicht erfasst. Die Zahl der Developer-Fehler ist eine Untergrenze.
 - Der Status der Review-Hinweise beruht auf Stichproben im Code, nicht auf einer vollständigen Prüfung aller 34 Hinweise.
-- Die Laufzeiten stammen aus `createdAt`/`updatedAt` der Workflow-Läufe und enthalten Wartezeit in der Concurrency-Gruppe. Die Kosten je Lauf wurden nicht systematisch erhoben (ein lokal gefundener Einzelwert: 2,30 USD für einen Lauf).
+- Die Laufzeiten stammen aus `createdAt`/`updatedAt` der Workflow-Läufe und enthalten Wartezeit in der Concurrency-Gruppe. Die Kosten sind in einer eigenen Auswertung erhoben: [Kosten der Agenten](2026-11-30-teamworktime-kosten.md).
 - Die Noten der Rollen sind eine qualitative Einschätzung.
