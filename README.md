@@ -133,7 +133,7 @@ Wird ein Issue mit dem Label `ai-development` versehen, bereitet der Workflow di
 | Analyse | **Requirements Engineer** | Anforderungen und Akzeptanzkriterien in der Issue-Beschreibung, ggf. Rückfragen als Issue-Kommentar |
 | Freigabe | **Mensch** | `/approve` als Issue-Kommentar oder Feedback zu den Anforderungen |
 | Umsetzung | **Softwareentwickler** | Branch `ai/issue-<nr>` mit der Implementierung, Draft-PR mit `Closes #<issue>` |
-| Qualitätssicherung | **Tester** | Ergänzte bzw. ausgeführte Tests, Testbericht als PR-Kommentar |
+| Qualitätssicherung | **Tester** | Eigene Angriffstests, Gegenprobe gegen `main`, Testbericht als PR-Kommentar |
 | Review | **Reviewer** | Code-Review im PR, Freigabe oder Änderungsanforderung |
 | Security Review | **Security Reviewer** | Prüfung des PR auf Sicherheitslücken, Freigabe oder Änderungsanforderung |
 
@@ -161,6 +161,15 @@ Bevor Code entsteht, gibt ein Mensch die Anforderungen frei. Meldet der Requirem
 3. Jeder andere Kommentar gilt als Feedback. Das Issue geht zurück an den Requirements Engineer, der das Feedback einarbeitet und erneut um Freigabe bittet.
 
 Der Befehl `/approve` ist bewusst sprachunabhängig und eindeutig, damit kein Agent interpretieren muss, ob „passt so, aber …“ eine Freigabe ist. Die Freigabe ist standardmäßig aktiv und lässt sich pro Repository abschalten (`approval: false`, siehe [Konfiguration](#rollen-und-ablauf-konfigurieren)).
+
+### Test: Angriffstests und Gegenprobe
+
+Der Tester soll finden, was der Entwickler übersehen hat, und nicht nur dessen Tests den Akzeptanzkriterien zuordnen:
+
+- Pro PR schreibt er mindestens einen eigenen Test, der versucht, die Umsetzung zu brechen (Grenzwerte, ungültige Eingaben, Missbrauch, Nebenläufigkeit, Rechte, Fehlerpfade). „Keine Tests ergänzt“ ist nur mit konkreter Begründung zulässig.
+- **Gegenprobe:** Nachdem seine Tests gepusht sind, setzt er die geänderten Produktionsdateien mit `git restore --source=origin/main` auf den Stand von `main` zurück und führt die neuen Tests aus. Ein neuer Test, der dort ebenfalls grün ist, prüft nichts Neues und wird im Testbericht markiert. Danach stellt er den Branch wieder her. Bricht der Lauf mitten in der Gegenprobe ab, erkennt der Workflow das an der Datei `.ai-baseline` und sichert den zurückgesetzten Stand nicht als `wip:`-Commit.
+- Ein nicht oder nur teilweise erfülltes Akzeptanzkriterium ergibt immer `tests_failed`, auch wenn kein Test rot ist.
+- Der Testbericht enthält die Zeile „Was ich zu brechen versucht habe“.
 
 ### Rücksprünge
 
