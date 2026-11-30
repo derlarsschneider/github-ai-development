@@ -13,6 +13,16 @@ function git(args, cwd) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
 }
 
+// A marker committed by mistake must not switch off saving for every later run.
+function isTracked(path, cwd) {
+  try {
+    execFileSync('git', ['ls-files', '--error-unmatch', '--', path], { cwd, stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Commits all uncommitted changes (respecting .gitignore) and pushes every commit that is not on
 // the remote yet to `branch`. Returns { sha, committed } or null when there was nothing to save.
 // If the run stopped during the Tester's counter-check, the working tree holds production code
@@ -20,7 +30,7 @@ function git(args, cwd) {
 export function saveWip(branch, message, { cwd = process.cwd() } = {}) {
   let committed = false;
   const marker = join(cwd, BASELINE_MARKER);
-  if (existsSync(marker)) {
+  if (existsSync(marker) && !isTracked(BASELINE_MARKER, cwd)) {
     git(['restore', '--source=HEAD', '--staged', '--worktree', '--', '.'], cwd);
     rmSync(marker);
   } else {
