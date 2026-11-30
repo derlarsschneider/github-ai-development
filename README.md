@@ -312,7 +312,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - id: ai
-        uses: derlarsschneider/github-ai-development/route@v1
+        uses: derlarsschneider/github-ai-development/route@v2
         with:
           github_token: ${{ secrets.AI_PAT }}
 
@@ -323,7 +323,7 @@ jobs:
         run: npm ci
 
       - if: always() && steps.ai.outputs.run == 'true'
-        uses: derlarsschneider/github-ai-development/run@v1
+        uses: derlarsschneider/github-ai-development/run@v2
         with:
           job_status: ${{ job.status }}
           github_token: ${{ secrets.AI_PAT }}

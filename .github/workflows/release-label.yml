@@ -24,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # tags: template and README must reference the major version of this release
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -35,7 +37,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.ref }}
         run: |
           labels=$(gh pr view "$PR" -R "$GITHUB_REPOSITORY" --json labels --jq '[.labels[].name]')
-          if message=$(node .github/release/version.mjs check "$labels" "$BASE"); then state=success; else state=failure; fi
+          if message=$(node .github/release/version.mjs check "$labels" "$BASE" $(git tag --list 'v*')); then state=success; else state=failure; fi
           echo "$message"
           gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
             -f state="$state" \

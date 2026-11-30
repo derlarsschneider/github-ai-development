@@ -29,7 +29,10 @@ test('composite steps do not use continue-on-error', () => {
 
 test('template wires route, setup and run correctly', () => {
   const y = read('templates/workflows/ai-development.yml');
-  assert.ok(y.includes('github-ai-development/route@v1') && y.includes('github-ai-development/run@v1'));
+  // The major version itself is checked against the release tags by .github/release/version.mjs check.
+  const route = /github-ai-development\/route@(v\d+)/.exec(y)?.[1];
+  assert.ok(route, 'route reference');
+  assert.ok(y.includes(`github-ai-development/run@${route}`), 'run uses the same major version as route');
   assert.match(y, /if: always\(\) && steps\.ai\.outputs\.run == 'true'/);
   assert.ok(y.includes('job_status: ${{ job.status }}'));
   assert.ok(!y.includes('orchestrate.yml'));
