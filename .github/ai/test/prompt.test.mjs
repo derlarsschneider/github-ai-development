@@ -77,3 +77,10 @@ test('common rules steer file changes to the file tools and forbid shell chains'
     assert.ok(c.includes(word), word);
   }
 });
+
+test('tester prompt is adversarial and runs a counter-check', () => {
+  const p = buildPrompt('test', ctx, rolesDir);
+  for (const text of ['.ai-baseline', 'git restore --source=origin/main --worktree', 'git restore --source=HEAD --worktree -- .', 'What I tried to break', 'partly met']) {
+    assert.ok(p.includes(text), text);
+  }
+});
