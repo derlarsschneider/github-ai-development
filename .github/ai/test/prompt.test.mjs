@@ -77,3 +77,14 @@ test('common rules steer file changes to the file tools and forbid shell chains'
     assert.ok(c.includes(word), word);
   }
 });
+
+test('reviewer prompts explain blocked and the test report', () => {
+  for (const phase of ['review', 'security']) {
+    const p = buildPrompt(phase, ctx, rolesDir);
+    assert.ok(p.includes('`approved`, `changes_requested`, `blocked`'), phase);
+    assert.match(p, /cannot run/, phase);
+    assert.match(p, /gh issue comment/, phase);
+    assert.match(p, /not tested/, phase);
+  }
+  assert.match(buildPrompt('review', ctx, rolesDir), /test report/);
+});
