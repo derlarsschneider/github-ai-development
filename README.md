@@ -128,13 +128,15 @@ Wird ein Issue mit dem Label `ai-development` versehen, bereitet der Workflow di
    ai:ready-to-merge → PR wird "ready for review" → Mensch prüft und merged
 ```
 
+Reviewer und Security Reviewer können zusätzlich `blocked` melden, wenn sich ein Check nicht ausführen lässt. Das Issue wartet dann mit `ai:needs-human` (siehe [Review: Testbericht und blockierte Checks](#review-testbericht-und-blockierte-checks)).
+
 | Phase | Rolle | Ergebnis |
 |---|---|---|
 | Analyse | **Requirements Engineer** | Anforderungen und Akzeptanzkriterien in der Issue-Beschreibung, ggf. Rückfragen als Issue-Kommentar |
 | Freigabe | **Mensch** | `/approve` als Issue-Kommentar oder Feedback zu den Anforderungen |
 | Umsetzung | **Softwareentwickler** | Branch `ai/issue-<nr>` mit der Implementierung, Draft-PR mit `Closes #<issue>` |
 | Qualitätssicherung | **Tester** | Eigene Angriffstests, Gegenprobe gegen `main`, Testbericht als PR-Kommentar |
-| Review | **Reviewer** | Code-Review im PR, Freigabe oder Änderungsanforderung |
+| Review | **Reviewer** | Code-Review im PR mit Abgleich des Testberichts, Freigabe oder Änderungsanforderung |
 | Security Review | **Security Reviewer** | Prüfung des PR auf Sicherheitslücken, Freigabe oder Änderungsanforderung |
 
 Jede Rolle trägt ihre wichtigen Entscheidungen in die Issue-Beschreibung ein. Die Begründung für eine Änderung schreibt sie als Issue-Kommentar.
@@ -174,6 +176,12 @@ Der Tester soll finden, was der Entwickler übersehen hat, und nicht nur dessen 
 ### Rücksprünge
 
 Rücksprünge sind ausdrücklich vorgesehen. Ein Iterationszähler im Status der Issue-Beschreibung begrenzt die Anzahl der Durchläufe. Wird das Limit erreicht, eskaliert das System per `ai:needs-human` an einen Menschen.
+
+### Review: Testbericht und blockierte Checks
+
+Der Reviewer geht jeden Hinweis im Testbericht und jedes nicht abgehakte Akzeptanzkriterium einzeln durch. Ein nicht oder nur teilweise erfülltes Kriterium ist immer ein Pflicht-Finding, auch wenn alle Tests grün sind. Außerdem nennt er mindestens einen nicht getesteten Fall oder begründet, warum es keinen gibt. Der Security Reviewer tut das für Sicherheitsfälle.
+
+Beide führen alle `checks` selbst aus. Lässt sich ein Check nicht ausführen (z. B. weil die lokale Datenbank nicht läuft), melden sie `blocked` statt `approved`. Das Issue wartet dann mit `ai:needs-human`, und die Rolle nennt in einem Issue-Kommentar den Check, die Fehlermeldung und was zu tun ist. Ein Kommentar am Issue startet dieselbe Rolle neu, ohne die Iteration zu erhöhen. Gibt es außerdem Pflicht-Findings, geht der PR wie gewohnt an den Entwickler zurück.
 
 ### Labels als State Machine
 
@@ -301,11 +309,13 @@ phases:
     on:
       approved: security
       changes_requested: develop
+      blocked: needs-human
   security:
     role: security-reviewer
     on:
       approved: ready-to-merge
       changes_requested: develop
+      blocked: needs-human
 ```
 
 Weitere Rollen wie *Architekt* oder *Dokumentations-Autor* entstehen durch eine neue Prompt-Datei und einen Eintrag in der Konfiguration, ohne Änderungen am Workflow selbst.
@@ -347,6 +357,7 @@ jobs:
 - `run` startet den Agenten der aktuellen Phase und wertet sein Ergebnis aus. Ist ein Setup-Schritt des Projekts fehlgeschlagen (`job_status` ist nicht `success`), startet kein Agent, und das Issue bekommt `ai:failed`. Bricht der Agent ohne gültiges Ergebnis ab (z. B. am Turn-Limit), sichert `run` seine unfertigen Änderungen als `wip:`-Commit auf dem Issue-Branch, damit ein neuer Versuch dort weitermacht, und der Workflow-Lauf wird rot. Der Fortschritt des Agenten (Texte und Tool-Aufrufe) erscheint live im Log; der komplette Verlauf liegt als `claude-stream.jsonl` im Artifact.
 - `checks`: die Prüfbefehle des Projekts, einer pro Zeile, als einfache Befehle ohne `&&` oder Pipes. Developer, Tester, Reviewer und Security Reviewer führen sie aus, sie stehen in deren Prompt.
 - `tools`: zusätzliche Werkzeuge für Developer und Tester in Claude-Code-Syntax. Reviewer und Security Reviewer bekommen nur die `checks`-Befehle.
+- Die Setup-Schritte müssen alles starten, was die `checks` brauchen (z. B. eine lokale Datenbank), und zwar für alle Rollen. Reviewer und Security Reviewer können Dienste nicht selbst starten. Fehlt etwas, melden sie `blocked` (siehe [Review: Testbericht und blockierte Checks](#review-testbericht-und-blockierte-checks)).
 - Projektkonventionen (Sprache, Framework, wie ein fehlendes Projektgerüst angelegt wird, wie lokale Dienste gestartet werden) gehören in die `CLAUDE.md` des Projekts. Claude Code liest sie automatisch.
 
 ### Voraussetzungen

@@ -23,6 +23,12 @@ test('status not allowed for the phase is rejected', () => {
   assert.match(r.error, /approved/);
 });
 
+test('blocked is allowed for reviewers only', () => {
+  assert.equal(parseResult('{"status":"blocked","summary":"x"}', 'review').ok, true);
+  assert.equal(parseResult('{"status":"blocked","summary":"x"}', 'security').ok, true);
+  assert.equal(parseResult('{"status":"blocked","summary":"x"}', 'test').ok, false);
+});
+
 test('missing summary is rejected', () => {
   assert.equal(parseResult('{"status":"done"}', 'develop').ok, false);
 });

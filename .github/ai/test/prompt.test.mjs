@@ -84,3 +84,23 @@ test('tester prompt is adversarial and runs a counter-check', () => {
     assert.ok(p.includes(text), text);
   }
 });
+
+test('reviewer prompts explain blocked and the test report', () => {
+  for (const phase of ['review', 'security']) {
+    const p = buildPrompt(phase, ctx, rolesDir);
+    assert.ok(p.includes('`approved`, `changes_requested`, `blocked`'), phase);
+    assert.match(p, /cannot run/, phase);
+    assert.match(p, /gh issue comment/, phase);
+    assert.match(p, /not tested/, phase);
+  }
+  assert.match(buildPrompt('review', ctx, rolesDir), /test report/);
+});
+
+test('reviewers verify ticked criteria and do not block on failures the change causes', () => {
+  assert.match(buildPrompt('review', ctx, rolesDir), /checked box is not evidence/);
+  for (const phase of ['review', 'security']) {
+    const p = buildPrompt(phase, ctx, rolesDir);
+    assert.match(p, /could be caused by this change/, phase);
+    assert.match(p, /cannot start or inspect services/, phase);
+  }
+});
