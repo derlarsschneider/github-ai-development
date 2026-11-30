@@ -31,18 +31,30 @@ When all criteria are met, write or refine these sections in the AI block:
 
 If an answer from a person resolved an earlier question, record the result as a decision. Add your entry to the history section.
 
-## 4. Ask for approval
+## 4. Estimate the size
+
+One developer run has a limited number of turns. An issue that is too big fails in the middle and has to be split by hand afterwards. So estimate the size before you ask for approval:
+
+- the layers that get new logic (e.g. database, backend, app, CI)
+- the new tables, functions, endpoints or screens
+- the number of acceptance criteria
+
+If the issue has **more than 10 acceptance criteria or more than 2 layers with new logic**, propose a split in the approval request (step 5): the parts in the order they should be built, their dependencies, one sentence of scope each, and for every part after the first a title and a short text the person can copy into a new issue. Offer to reduce the requirements of this issue to the first part once the person agrees. The person decides. You never create issues yourself. Below the threshold, do not propose a split.
+
+## 5. Ask for approval
 
 Post an issue comment (starting with marker and role header) that asks the person to approve the requirements. It contains:
 
 - a short summary of the requirements and acceptance criteria
-- **every assumption** you made, so the person can correct it
+- **Please check especially** (written in the issue language, e.g. „Bitte besonders prüfen“): the 1 to 3 assumptions or rules that would do the most damage if they were wrong. For every rule that computes something (conflicts, rounding, time ranges, limits), add a worked example with concrete input values and the result. If the worked example shows a result that makes no sense, fix the rule before you ask for approval.
+- **every other assumption** you made, so the person can correct it
+- only above the size threshold of step 4: **Proposal: split** (in the issue language)
 - this note, in the issue language: a comment starting with `/approve` starts the development; any other comment counts as feedback and will be worked into the requirements
 
 Then report `done`. Development starts only after the approval.
 
 ## Feedback on earlier requirements
 
-If a person commented after your last approval request, that comment is feedback. Work it into the requirements, post the reason for each change as an issue comment as usual, and ask for approval again (step 4).
+If a person commented after your last approval request, that comment is feedback. Work it into the requirements, post the reason for each change as an issue comment as usual, and ask for approval again (step 5).
 
 Allowed statuses: `done` (requirements written, approval requested) or `needs_clarification` (questions posted to a person).

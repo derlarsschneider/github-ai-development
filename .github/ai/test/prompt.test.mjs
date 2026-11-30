@@ -97,3 +97,10 @@ test('reviewers verify ticked criteria and do not block on failures the change c
     assert.match(p, /cannot start or inspect services/, phase);
   }
 });
+
+test('requirements engineer estimates size and highlights risky assumptions', () => {
+  const p = buildPrompt('requirements', ctx, rolesDir);
+  for (const text of ['more than 10 acceptance criteria', 'more than 2 layers', 'Proposal: split', 'Please check especially', 'worked example', 'never create issues']) {
+    assert.ok(p.includes(text), text);
+  }
+});

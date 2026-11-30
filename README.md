@@ -162,6 +162,8 @@ Bevor Code entsteht, gibt ein Mensch die Anforderungen frei. Meldet der Requirem
 2. Antwortet der Mensch mit einem Kommentar, der mit **`/approve`** beginnt, startet die Implementierung (`ai:develop`).
 3. Jeder andere Kommentar gilt als Feedback. Das Issue geht zurück an den Requirements Engineer, der das Feedback einarbeitet und erneut um Freigabe bittet.
 
+Damit die Freigabe eine echte Prüfung ist, hebt der Requirements Engineer in seiner Anfrage die 1 bis 3 riskantesten Annahmen oder Regeln unter „Bitte besonders prüfen“ hervor. Für Regeln mit Berechnung (z. B. Konflikte, Rundung, Zeiträume) rechnet er ein Beispiel mit konkreten Werten durch. Außerdem schätzt er den Umfang: Hat ein Issue mehr als 10 Akzeptanzkriterien oder neue Logik in mehr als 2 Schichten, schlägt er eine Aufteilung mit Reihenfolge und Abhängigkeiten vor, inklusive Titel und Text für die weiteren Issues. Die Person entscheidet und legt die Issues selbst an; auf Wunsch reduziert der Requirements Engineer die Anforderungen auf den ersten Teil.
+
 Der Befehl `/approve` ist bewusst sprachunabhängig und eindeutig, damit kein Agent interpretieren muss, ob „passt so, aber …“ eine Freigabe ist. Die Freigabe ist standardmäßig aktiv und lässt sich pro Repository abschalten (`approval: false`, siehe [Konfiguration](#rollen-und-ablauf-konfigurieren)).
 
 ### Rücksprünge
