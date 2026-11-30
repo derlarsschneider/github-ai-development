@@ -100,7 +100,7 @@ test('reviewers verify ticked criteria and do not block on failures the change c
 
 test('requirements engineer estimates size and highlights risky assumptions', () => {
   const p = buildPrompt('requirements', ctx, rolesDir);
-  for (const text of ['more than 10 acceptance criteria', 'more than 2 layers', 'Proposal: split', 'Please check especially', 'worked example', 'never create issues']) {
+  for (const text of ['more than 10 acceptance criteria', 'more than 2 layers', 'Proposal: split', 'Please check especially', 'worked example', 'never create issues', 'already declined a split', 'not in the AI block', 'needs_clarification` with your corrected rule']) {
     assert.ok(p.includes(text), text);
   }
 });
