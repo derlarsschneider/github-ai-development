@@ -94,3 +94,9 @@ test('agent text cannot break the hidden data comment', () => {
   const { items } = mergeFollowUps([], { followUps: [{ title: 'Escape --> in HTML', body: 'a\n<!-- x --> b' }], resolved: [] }, 'Reviewer');
   assert.deepEqual(readFollowUps(writeFollowUps(aiBody(), items)), items);
 });
+
+test('readCriteria is not confused by workflow sections after the checklist', () => {
+  const { items } = mergeFollowUps([], { followUps: [a], resolved: [] }, 'Reviewer');
+  const body = writeFollowUps(writeUsage(aiBody(), []), items);
+  assert.deepEqual(readCriteria(body), [{ done: true, text: 'Login works' }, { done: false, text: 'Logout works' }]);
+});

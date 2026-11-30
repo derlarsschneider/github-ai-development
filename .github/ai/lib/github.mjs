@@ -53,3 +53,20 @@ export function permission(login) {
   const repo = process.env.GITHUB_REPOSITORY;
   return gh(['api', `repos/${repo}/collaborators/${login}/permission`, '--jq', '.permission']).trim();
 }
+
+// Open issues matching a search query.
+export function searchIssues(query) {
+  return JSON.parse(gh(['issue', 'list', ...repoArgs(), '--state', 'open', '--search', query, '--json', 'number,title', '--limit', '20']));
+}
+
+// Creates an issue and returns its number (gh prints the URL of the new issue).
+export function createIssue(title, body, labels = []) {
+  const out = gh(['issue', 'create', ...repoArgs(), '--title', title, '--body-file', '-', ...labels.flatMap((l) => ['--label', l])], body).trim();
+  const match = out.match(/\/issues\/(\d+)\s*$/);
+  if (!match) throw new Error(`unexpected output of gh issue create: ${out}`);
+  return Number(match[1]);
+}
+
+export function commentPr(nr, text) {
+  gh(['pr', 'comment', String(nr), ...repoArgs(), '--body-file', '-'], text);
+}

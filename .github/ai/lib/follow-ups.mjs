@@ -142,7 +142,8 @@ export function readCriteria(body) {
   const end = text.indexOf(AI_END);
   if (start === -1 || end === -1) return [];
   let block = text.slice(start, end);
-  for (const re of OWNED_SECTIONS) block = block.replace(re, '');
+  for (const re of OWNED_SECTIONS) block = block.replace(re, '\n\n');
+  block = block.replace(/<!--[\s\S]*?-->/g, '\n');
   return [...block.matchAll(/^\s*[-*] \[([ xX])\] (.+)$/gm)].map((m) => ({ done: m[1] !== ' ', text: m[2].trim() }));
 }
 

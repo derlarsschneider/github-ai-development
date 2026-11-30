@@ -16,11 +16,15 @@ import { usageFromClaude, readUsage, writeUsage } from './lib/usage.mjs';
 import { writeStatus } from './lib/status.mjs';
 import { shouldSaveWip, wipCommitMessage, agentStopReason } from './lib/wip.mjs';
 import { saveWip } from './lib/git.mjs';
+import {
+  mergeFollowUps, readFollowUps, writeFollowUps, publishable, searchQuery, findDuplicate,
+  issueDraft, duplicateComment, readCriteria, closingComment, PROPOSED_LABEL,
+} from './lib/follow-ups.mjs';
 import * as github from './lib/github.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROLES_DIR = join(here, '..', 'ai-roles');
-const ALL_LABELS = [TRIGGER_LABEL, ...PHASES.map(labelFor), ...['awaiting-approval', 'needs-human', 'ready-to-merge', 'failed'].map(labelFor)];
+const ALL_LABELS = [TRIGGER_LABEL, ...PHASES.map(labelFor), ...['awaiting-approval', 'needs-human', 'ready-to-merge', 'failed'].map(labelFor), PROPOSED_LABEL];
 const TRUSTED = ['admin', 'maintain', 'write'];
 
 const branchFor = (issue) => `ai/issue-${issue}`;
@@ -135,7 +139,13 @@ function cmdFinish(phase, issue) {
   if (hasAiBlock(body)) {
     const usage = usageFromClaude(claudeOutput);
     const rows = [...readUsage(body), { role: ROLES[phase].name, result: result.ok ? result.status : 'failed', ...usage }];
-    github.setIssueBody(issue, withStatus(writeUsage(writeState(body, plan.state), rows), issue, plan.state));
+    let next = writeUsage(writeState(body, plan.state), rows);
+    if (result.ok && result.followUps) {
+      const { items, unknown } = mergeFollowUps(readFollowUps(next), result, ROLES[phase].name);
+      if (unknown.length) log(`unknown follow-up ids ignored: ${unknown.join(', ')}`);
+      next = writeFollowUps(next, items);
+    }
+    github.setIssueBody(issue, withStatus(next, issue, plan.state));
   }
   if (plan.failureComment) github.comment(issue, plan.failureComment);
   if (plan.markReady) {
@@ -144,10 +154,59 @@ function cmdFinish(phase, issue) {
     } catch (e) {
       log(`could not mark PR ready: ${e.message}`);
     }
+    publishFollowUps(issue);
   }
   // Issues started before a phase existed have no label for it yet.
   github.ensureLabels([plan.addLabel]);
   github.swapLabels(issue, plan.removeLabel, plan.addLabel);
+}
+
+// Turns open follow-ups into issue drafts (or comments on an existing issue with the same title)
+// and posts a closing summary on the PR. Never fails the run: problems are only logged.
+function publishFollowUps(issue) {
+  let pr = null;
+  try {
+    pr = github.findPr(branchFor(issue));
+  } catch (e) {
+    log(`could not look up PR: ${e.message}`);
+  }
+  const ctx = { issue, pr };
+  let items = readFollowUps(github.getIssue(issue).body);
+  if (publishable(items).length) {
+    try {
+      github.ensureLabels([PROPOSED_LABEL]);
+    } catch (e) {
+      log(`could not create label ${PROPOSED_LABEL}: ${e.message}`);
+    }
+  }
+  for (const item of publishable(items)) {
+    try {
+      const dup = findDuplicate(item.title, github.searchIssues(searchQuery(item.title)));
+      if (dup) {
+        github.comment(dup, duplicateComment(item, ctx));
+        Object.assign(item, { issue: dup, action: 'commented' });
+      } else {
+        const draft = issueDraft(item, ctx);
+        Object.assign(item, { issue: github.createIssue(draft.title, draft.body, [PROPOSED_LABEL]), action: 'created' });
+      }
+      log(`follow-up ${item.id}: #${item.issue} (${item.action})`);
+    } catch (e) {
+      log(`could not publish follow-up ${item.id}: ${e.message}`);
+    }
+  }
+  // Re-read right before writing so agent edits to the description are kept.
+  const { body } = github.getIssue(issue);
+  try {
+    if (items.length) github.setIssueBody(issue, writeFollowUps(body, items));
+  } catch (e) {
+    log(`could not save follow-ups: ${e.message}`);
+  }
+  if (!pr) return;
+  try {
+    github.commentPr(pr, closingComment({ criteria: readCriteria(body), items }));
+  } catch (e) {
+    log(`could not post the closing comment: ${e.message}`);
+  }
 }
 
 // Applies a label change that needs no agent run (resume, approve, revise).
