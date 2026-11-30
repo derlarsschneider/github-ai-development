@@ -24,7 +24,7 @@ test('fixture: labeled ai:develop runs develop', () => {
 });
 
 test('other labels are skipped', () => {
-  for (const name of ['ai:awaiting-approval', 'ai:needs-human', 'ai:ready-to-merge', 'ai:failed', 'bug']) {
+  for (const name of ['ai:awaiting-approval', 'ai:needs-human', 'ai:ready-to-merge', 'ai:failed', 'ai:proposed', 'bug']) {
     assert.equal(route('issues', labeled(name)).action, 'skip', name);
   }
 });

@@ -48,7 +48,7 @@ Rules for the AI block:
   - Requirements
   - Acceptance criteria, as a Markdown checklist
   - Decisions: each with a short reason and who made it (role, or the person's answer)
-- **Never touch** the `## 🤖 AI Status` section, the line `<!-- ai-state: ... -->` or the `## 📊 AI Usage` section between `<!-- ai-usage:start -->` and `<!-- ai-usage:end -->`. They belong to the workflow. Keep them unchanged when you save the description.
+- **Never touch** the `## 🤖 AI Status` section, the line `<!-- ai-state: ... -->` the `## 📊 AI Usage` section between `<!-- ai-usage:start -->` and `<!-- ai-usage:end -->` or the `## 📝 Follow-ups` section between `<!-- ai-follow-ups:start -->` and `<!-- ai-follow-ups:end -->`. They belong to the workflow. Keep them unchanged when you save the description.
 - **Read the description again right before you save it**, so you do not overwrite changes made in the meantime. To save it: write the complete new description to `.ai-body.md` in the repository root (never commit this file), then run `gh issue edit <issue> --body-file .ai-body.md`.
 - If you change requirements, acceptance criteria or decisions, post the **reason as an issue comment**.
 - Before you finish, add your own entry to the history section.
@@ -78,4 +78,4 @@ At the very end, write the file `.ai-result.json` in the repository root. It con
 {"status": "<one of the allowed statuses below>", "summary": "<one or two sentences in the issue language>"}
 ```
 
-Never commit this file. Without a valid result file, the run counts as failed.
+Add other fields only if your role describes them. Never commit this file. Without a valid result file, the run counts as failed.

@@ -179,6 +179,22 @@ Der Tester soll finden, was der Entwickler übersehen hat, und nicht nur dessen 
 
 Rücksprünge sind ausdrücklich vorgesehen. Ein Iterationszähler im Status der Issue-Beschreibung begrenzt die Anzahl der Durchläufe. Wird das Limit erreicht, eskaliert das System per `ai:needs-human` an einen Menschen.
 
+### Kategorien von Review-Findings und Follow-ups
+
+Reviewer und Security Reviewer ordnen jedes Finding einer von drei Kategorien zu:
+
+| Kategorie | Bedeutung | Folge |
+|---|---|---|
+| **required** | muss in diesem PR behoben werden | blockiert die Freigabe, zurück an den Entwickler |
+| **follow-up** | richtig und wichtig, aber außerhalb des Issue-Umfangs | wird zum Issue-Entwurf |
+| **optional** | Geschmacksfrage | darf folgenlos ignoriert werden |
+
+Security-Befunde ab Schweregrad *medium* sind nie optional.
+
+Follow-ups melden die Rollen zusätzlich strukturiert in `.ai-result.json` (`followUps`). Der Workflow sammelt sie über alle Durchläufe im Abschnitt `## 📝 Follow-ups` der Issue-Beschreibung und vergibt IDs (`F1`, `F2`, …). Wird ein Follow-up später im selben PR doch umgesetzt, meldet ein Reviewer seine ID in `resolvedFollowUps`, und es wird kein Issue daraus.
+
+Erreicht der PR `ai:ready-to-merge`, legt der Workflow für jedes offene Follow-up ein Issue mit dem Label `ai:proposed` an, mit Verweis auf Quell-Issue und PR. Gibt es schon ein offenes Issue mit gleichem Titel, kommentiert er dort, statt ein neues anzulegen. Zum Schluss schreibt er einen Abschlusskommentar in den PR: den Stand der Akzeptanzkriterien und die Follow-up-Issues. `ai:proposed` startet nichts; erst ein Mensch entscheidet mit `ai-development`, ob daraus Arbeit wird.
+
 ### Review: Testbericht und blockierte Checks
 
 Der Reviewer geht jeden Hinweis im Testbericht und jedes nicht abgehakte Akzeptanzkriterium einzeln durch. Ein nicht oder nur teilweise erfülltes Kriterium ist immer ein Pflicht-Finding, auch wenn alle Tests grün sind. Außerdem nennt er mindestens einen nicht getesteten Fall oder begründet, warum es keinen gibt. Der Security Reviewer tut das für Sicherheitsfälle.
@@ -199,6 +215,7 @@ Beide führen alle `checks` selbst aus. Lässt sich ein Check nicht ausführen (
 | `ai:needs-human` | Wartet auf menschliche Antwort oder Entscheidung |
 | `ai:ready-to-merge` | Zyklus abgeschlossen, PR wartet auf menschlichen Merge |
 | `ai:failed` | Abbruch, z. B. Iterationslimit oder technischer Fehler |
+| `ai:proposed` | Issue-Entwurf aus einem Follow-up-Finding; startet nichts, bis ein Mensch `ai-development` setzt |
 
 ## Kontext zwischen den Rollen
 

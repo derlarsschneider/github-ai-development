@@ -105,6 +105,19 @@ test('reviewers verify ticked criteria and do not block on failures the change c
   }
 });
 
+test('reviewer prompts know follow-up findings', () => {
+  for (const phase of ['review', 'security']) {
+    const p = buildPrompt(phase, ctx, rolesDir);
+    for (const text of ['**follow-up**', 'followUps', 'resolvedFollowUps', 'Follow-ups']) assert.ok(p.includes(text), `${phase}: ${text}`);
+  }
+  assert.match(buildPrompt('security', ctx, rolesDir), /medium or higher/);
+});
+
+test('reviewers report pre-existing problems as follow-ups and never create issues', () => {
+  for (const phase of ['review', 'security']) assert.match(buildPrompt(phase, ctx, rolesDir), /Never create issues yourself/, phase);
+  assert.match(buildPrompt('security', ctx, rolesDir), /Pre-existing problems/);
+});
+
 test('requirements engineer estimates size and highlights risky assumptions', () => {
   const p = buildPrompt('requirements', ctx, rolesDir);
   for (const text of ['more than 10 acceptance criteria', 'more than 2 layers', 'Proposal: split', 'Please check especially', 'worked example', 'never create issues', 'already declined a split', 'not in the AI block', 'needs_clarification` with your corrected rule']) {
