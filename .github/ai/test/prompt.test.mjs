@@ -88,3 +88,12 @@ test('reviewer prompts explain blocked and the test report', () => {
   }
   assert.match(buildPrompt('review', ctx, rolesDir), /test report/);
 });
+
+test('reviewers verify ticked criteria and do not block on failures the change causes', () => {
+  assert.match(buildPrompt('review', ctx, rolesDir), /checked box is not evidence/);
+  for (const phase of ['review', 'security']) {
+    const p = buildPrompt(phase, ctx, rolesDir);
+    assert.match(p, /could be caused by this change/, phase);
+    assert.match(p, /cannot start or inspect services/, phase);
+  }
+});
