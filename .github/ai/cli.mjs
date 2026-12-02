@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROLES, PHASES, labelFor } from './lib/model.mjs';
-import { route, isBug, TRIGGER_LABEL } from './lib/route.mjs';
+import { route, isBug, bugMode, TRIGGER_LABEL } from './lib/route.mjs';
 import { hasAiBlock, initAiBlock, readState, writeState } from './lib/issue-body.mjs';
 import { finishResult } from './lib/result.mjs';
 import { planFinish, planResume, planApprove, planRevise } from './lib/finish.mjs';
@@ -52,11 +52,7 @@ function eventPayload() {
   return JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
 }
 
-// Bug flow of this run. skipApproval is an opt-in of the project's workflow file.
-function bugMode() {
-  const bug = isBug(eventPayload());
-  return { bug, skipApproval: bug && process.env.AI_SKIP_BUG_APPROVAL === 'true' };
-}
+const runBugMode = () => bugMode(eventPayload(), process.env.AI_SKIP_BUG_APPROVAL);
 
 function cmdRoute() {
   const payload = eventPayload();
@@ -95,7 +91,7 @@ function cmdInit(issue) {
 
 function cmdPrompt(phase, issue) {
   const state = readState(github.getIssue(issue).body);
-  const { bug, skipApproval } = bugMode();
+  const { bug, skipApproval } = runBugMode();
   const prompt = buildPrompt(phase, {
     repo: process.env.GITHUB_REPOSITORY,
     issue,
@@ -147,8 +143,10 @@ function cmdFinish(phase, issue) {
   }
 
   // Re-read right before writing so agent edits to the description are kept.
-  const { body } = github.getIssue(issue);
-  const plan = planFinish(readState(body), phase, result, { wip, skipApproval: bugMode().skipApproval });
+  const { body, labels } = github.getIssue(issue);
+  // A person may have removed the bug label during the run.
+  const skipApproval = runBugMode().skipApproval && isBug({ issue: { labels: labels.map((name) => ({ name })) } });
+  const plan = planFinish(readState(body), phase, result, { wip, skipApproval });
   if (hasAiBlock(body)) {
     const usage = usageFromClaude(claudeOutput);
     const rows = [...readUsage(body), { role: ROLES[phase].name, result: result.ok ? result.status : 'failed', ...usage }];

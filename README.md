@@ -164,6 +164,8 @@ Bevor Code entsteht, gibt ein Mensch die Anforderungen frei. Meldet der Requirem
 
 Damit die Freigabe eine echte Prüfung ist, hebt der Requirements Engineer in seiner Anfrage die 1 bis 3 riskantesten Annahmen oder Regeln unter „Bitte besonders prüfen“ hervor. Für Regeln mit Berechnung (z. B. Konflikte, Rundung, Zeiträume) rechnet er ein Beispiel mit konkreten Werten durch. Außerdem schätzt er den Umfang: Hat ein Issue mehr als 10 Akzeptanzkriterien oder neue Logik in mehr als 2 Schichten, schlägt er eine Aufteilung mit Reihenfolge und Abhängigkeiten vor, inklusive Titel und Text für die weiteren Issues. Die Person entscheidet und legt die Issues selbst an; auf Wunsch reduziert der Requirements Engineer die Anforderungen auf den ersten Teil.
 
+Einzige Ausnahme: [Bugs](#bugs) mit `skip_bug_approval`.
+
 Der Befehl `/approve` ist bewusst sprachunabhängig und eindeutig, damit kein Agent interpretieren muss, ob „passt so, aber …“ eine Freigabe ist. Die Freigabe ist standardmäßig aktiv und lässt sich pro Repository abschalten (`approval: false`, siehe [Konfiguration](#rollen-und-ablauf-konfigurieren)).
 
 ### Test: Angriffstests und Gegenprobe
@@ -188,7 +190,7 @@ Trägt ein Issue neben `ai-development` das Label `bug`, gilt ein eigener Ablauf
 - **`bug` vor oder zusammen mit `ai-development` setzen.** Das Label wird bei jedem Lauf aus dem auslösenden Event gelesen. Nachträglich gesetzt, gilt es erst ab dem nächsten Lauf.
 - **Produktionsfehler ebenfalls als Issue erfassen**, auch kleine. Ein Hand-PR läuft an Test und Review vorbei und taucht in keiner Statistik auf.
 - Die Vorlage `templates/ISSUE_TEMPLATE/bug.yml` fragt alle Angaben ab. Sie setzt nur `bug`; die KI startet erst, wenn ein Mensch `ai-development` setzt.
-- **Ohne Freigabe (optional):** Mit `skip_bug_approval: 'true'` an der Action `run` startet die Implementierung direkt, wenn der Requirements Engineer eine vollständige Reproduktion meldet und weder Annahmen noch Split-Vorschlag noch Feedback offen sind. Standard ist `'false'`.
+- **Ohne Freigabe (optional):** Mit `skip_bug_approval: 'true'` an der Action `run` startet die Implementierung direkt, wenn der Requirements Engineer eine vollständige Reproduktion meldet, nichts annehmen musste und keinen Split vorschlägt. Nach Feedback zu den Anforderungen ist die Freigabe immer nötig. Standard ist `'false'`. Nur für Repositories geeignet, in denen vertrauenswürdige Personen die Issues schreiben: Die Vorlage setzt `bug` auch für Fremde, und dann ist `ai-development` die einzige menschliche Prüfung vor der Implementierung.
 
 ### Rücksprünge
 
@@ -391,6 +393,7 @@ jobs:
 - `run` startet den Agenten der aktuellen Phase und wertet sein Ergebnis aus. Ist ein Setup-Schritt des Projekts fehlgeschlagen (`job_status` ist nicht `success`), startet kein Agent, und das Issue bekommt `ai:failed`. Bricht der Agent ohne gültiges Ergebnis ab (z. B. am Turn-Limit), sichert `run` seine unfertigen Änderungen als `wip:`-Commit auf dem Issue-Branch, damit ein neuer Versuch dort weitermacht, und der Workflow-Lauf wird rot. Der Fortschritt des Agenten (Texte und Tool-Aufrufe) erscheint live im Log; der komplette Verlauf liegt als `claude-stream.jsonl` im Artifact.
 - `checks`: die Prüfbefehle des Projekts, einer pro Zeile, als einfache Befehle ohne `&&` oder Pipes. Developer, Tester, Reviewer und Security Reviewer führen sie aus, sie stehen in deren Prompt.
 - `tools`: zusätzliche Werkzeuge für Developer und Tester in Claude-Code-Syntax. Reviewer und Security Reviewer bekommen nur die `checks`-Befehle.
+- `skip_bug_approval`: `'true'` lässt bei reproduzierbaren Bugs die Freigabe entfallen (Standard `'false'`, siehe [Bugs](#bugs)).
 - Die Setup-Schritte müssen alles starten, was die `checks` brauchen (z. B. eine lokale Datenbank), und zwar für alle Rollen. Reviewer und Security Reviewer können Dienste nicht selbst starten. Fehlt etwas, melden sie `blocked` (siehe [Review: Testbericht und blockierte Checks](#review-testbericht-und-blockierte-checks)).
 - Projektkonventionen (Sprache, Framework, wie ein fehlendes Projektgerüst angelegt wird, wie lokale Dienste gestartet werden) gehören in die `CLAUDE.md` des Projekts. Claude Code liest sie automatisch.
 

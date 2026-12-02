@@ -25,7 +25,7 @@ export function planFinish(state, phase, result, { wip = null, skipApproval = fa
 
   if (!result.ok) return fail(`phase "${phase}" did not report a valid result. ${result.error}`);
 
-  const next = transition(phase, result.status, skipApproval && result.reproductionComplete ? { approval: false } : {});
+  const next = transition(phase, result.status, skipApproval && result.reproductionComplete && !current.revised ? { approval: false } : {});
   let iteration = current.iteration;
   if (next === 'develop' && phase !== 'develop' && phase !== 'requirements') {
     iteration += 1;
@@ -35,7 +35,7 @@ export function planFinish(state, phase, result, { wip = null, skipApproval = fa
   }
 
   return {
-    state: { phase: next, iteration, resume: next === 'needs-human' ? phase : null },
+    state: { ...current, phase: next, iteration, resume: next === 'needs-human' ? phase : null },
     removeLabel,
     addLabel: labelFor(next),
     markReady: next === 'ready-to-merge',
@@ -64,10 +64,11 @@ export function planApprove(state) {
 }
 
 // A person gave feedback on the requirements: let the Requirements Engineer work it in.
+// `revised` is kept in the state: from now on the approval is never skipped.
 export function planRevise(state) {
   const current = { ...DEFAULT_STATE, ...state };
   return {
-    state: { ...current, phase: 'requirements', resume: null },
+    state: { ...current, phase: 'requirements', resume: null, revised: true },
     removeLabel: labelFor('awaiting-approval'),
     addLabel: labelFor('requirements'),
   };

@@ -141,12 +141,12 @@ test('bug flow adds its text only to bug issues', () => {
 
 test('bug prompts demand reproduction, a separate red test and proof', () => {
   const has = (phase, texts) => {
-    const p = buildPrompt(phase, { ...ctx, bug: true }, rolesDir);
+    const p = read(`bug/${BUG_PHASES[phase]}`);
     for (const text of texts) assert.ok(p.includes(text), `${phase}: ${text}`);
   };
   has('requirements', ['**Reproduction**', '**Actual behavior**', '**Version / environment**', 'A regression test exists that fails without the fix']);
-  has('develop', ['test: reproduce', 'needs_clarification', 'decided by a person']);
-  has('test', ['may not be skipped', 'does not compile', 'without this proof', 'decided by a person']);
+  has('develop', ['test: reproduce', 'stubs', 'already contains part of the fix', 'needs_clarification', 'decided by a person']);
+  has('test', ['may not be skipped', 'does not compile', 'every changed file except the regression test', 'test commit', 'without this proof', 'decided by a person']);
 });
 
 test('only an allowed bug run may skip the approval', () => {

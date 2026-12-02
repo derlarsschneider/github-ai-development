@@ -17,7 +17,7 @@ test('approve starts develop without counting an iteration', () => {
 
 test('revise returns to requirements without counting an iteration', () => {
   const p = planRevise(st('awaiting-approval', 0));
-  assert.deepEqual(p, { state: st('requirements', 0), removeLabel: 'ai:awaiting-approval', addLabel: 'ai:requirements' });
+  assert.deepEqual(p, { state: { ...st('requirements', 0), revised: true }, removeLabel: 'ai:awaiting-approval', addLabel: 'ai:requirements' });
 });
 
 test('develop done moves to test', () => {
@@ -128,4 +128,14 @@ test('approval is skipped only if allowed and the reproduction is complete', () 
 test('skipping the approval counts no iteration', () => {
   const plan = planFinish(null, 'requirements', { ok: true, status: 'done', reproductionComplete: true }, { skipApproval: true });
   assert.deepEqual(plan.state, { phase: 'develop', iteration: 0, resume: null });
+});
+
+test('after feedback by a person the approval is never skipped, also after a question', () => {
+  const opts = { skipApproval: true };
+  const revised = planRevise({ phase: 'awaiting-approval', iteration: 0, resume: null }).state;
+  const asked = planFinish(revised, 'requirements', { ok: true, status: 'needs_clarification' }, opts).state;
+  for (const state of [revised, planResume(asked).state]) {
+    const plan = planFinish(state, 'requirements', { ok: true, status: 'done', reproductionComplete: true }, opts);
+    assert.equal(plan.addLabel, 'ai:awaiting-approval');
+  }
 });

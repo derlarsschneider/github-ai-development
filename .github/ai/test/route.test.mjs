@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { route, isBug } from '../lib/route.mjs';
+import { route, isBug, bugMode } from '../lib/route.mjs';
 
 const labeled = (name) => ({ action: 'labeled', label: { name }, issue: { number: 7, labels: [{ name }] } });
 const comment = (body, labels, extra = {}) => ({
@@ -81,5 +81,15 @@ test('unknown events are skipped', () => {
 test('bug flow is read from the labels of the event', () => {
   assert.equal(isBug({ issue: { labels: [{ name: 'ai:develop' }, { name: 'bug' }] } }), true);
   assert.equal(isBug({ issue: { labels: [{ name: 'debug' }] } }), false);
+  assert.equal(isBug({ issue: { labels: [{ name: 'Bug' }] } }), true);
   assert.equal(isBug({}), false);
+});
+
+test('skipping the approval needs the bug label and an explicit opt-in', () => {
+  const payload = (name) => ({ issue: { labels: [{ name }] } });
+  assert.deepEqual(bugMode(payload('bug'), 'true'), { bug: true, skipApproval: true });
+  for (const value of [undefined, '', 'false', 'yes']) {
+    assert.deepEqual(bugMode(payload('bug'), value), { bug: true, skipApproval: false }, String(value));
+  }
+  assert.deepEqual(bugMode(payload('enhancement'), 'true'), { bug: false, skipApproval: false });
 });
