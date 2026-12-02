@@ -170,10 +170,11 @@ Der Befehl `/approve` ist bewusst sprachunabhängig und eindeutig, damit kein Ag
 
 Der Tester soll finden, was der Entwickler übersehen hat, und nicht nur dessen Tests den Akzeptanzkriterien zuordnen:
 
-- Pro PR schreibt er mindestens einen eigenen Test, der versucht, die Umsetzung zu brechen (Grenzwerte, ungültige Eingaben, Missbrauch, Nebenläufigkeit, Rechte, Fehlerpfade). „Keine Tests ergänzt“ ist nur mit konkreter Begründung zulässig.
+- Er zerlegt jedes Akzeptanzkriterium in alle genannten Varianten (Komponente, Feld, Größe, Einstellung, Zustand) und nennt im Testbericht je Variante den Test. Fehlende Tests ergänzt er; eine Variante ohne Test macht das Kriterium nur teilweise erfüllt.
+- Pro geänderter Produktivdatei schreibt er mindestens einen eigenen Test, der versucht, die Umsetzung zu brechen (Grenzwerte, ungültige Eingaben, Missbrauch, Nebenläufigkeit, Rechte, Fehlerpfade). Eine Datei ohne Angriffstest ist nur mit konkreter Begründung zulässig.
 - **Gegenprobe:** Nachdem seine Tests gepusht sind, setzt er die geänderten Produktionsdateien mit `git restore` auf den Stand zurück, von dem der Branch abgezweigt ist (`git merge-base origin/main HEAD`), und führt die neuen Tests in einem Lauf aus. Ein neuer Test, der dort ebenfalls grün ist, prüft nichts Neues und wird im Testbericht markiert. Danach stellt er den Branch wieder her. Bricht der Lauf mitten in der Gegenprobe ab, erkennt der Workflow das an der Datei `.ai-baseline` und sichert den zurückgesetzten Stand nicht als `wip:`-Commit.
 - Ein nicht oder nur teilweise erfülltes Akzeptanzkriterium ergibt immer `tests_failed`, auch wenn kein Test rot ist.
-- Der Testbericht enthält die Zeile „Was ich zu brechen versucht habe“.
+- Der Testbericht enthält den Abschnitt „Was ich zu brechen versucht habe“ mit einer Zeile je Produktivdatei.
 
 ### Rücksprünge
 
