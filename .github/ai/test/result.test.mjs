@@ -93,3 +93,10 @@ test('finishResult parses the result file after a normal agent run', () => {
   const r = finishResult({ phase: 'develop', jobStatus: 'success', setupError: '', resultText: '{"status":"done","summary":"x"}' });
   assert.deepEqual(r, { ok: true, status: 'done', summary: 'x' });
 });
+
+test('reproductionComplete is kept only for the requirements phase and only as a real true', () => {
+  const parse = (value, phase = 'requirements') => parseResult(JSON.stringify({ status: 'done', summary: 'x', reproductionComplete: value }), phase);
+  assert.equal(parse(true).reproductionComplete, true);
+  for (const value of ['true', 1, false]) assert.ok(!('reproductionComplete' in parse(value)), String(value));
+  assert.ok(!('reproductionComplete' in parse(true, 'develop')));
+});

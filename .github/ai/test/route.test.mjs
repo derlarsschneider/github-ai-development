@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { route } from '../lib/route.mjs';
+import { route, isBug } from '../lib/route.mjs';
 
 const labeled = (name) => ({ action: 'labeled', label: { name }, issue: { number: 7, labels: [{ name }] } });
 const comment = (body, labels, extra = {}) => ({
@@ -76,4 +76,10 @@ test('edited comments are ignored', () => {
 
 test('unknown events are skipped', () => {
   assert.equal(route('push', {}).action, 'skip');
+});
+
+test('bug flow is read from the labels of the event', () => {
+  assert.equal(isBug({ issue: { labels: [{ name: 'ai:develop' }, { name: 'bug' }] } }), true);
+  assert.equal(isBug({ issue: { labels: [{ name: 'debug' }] } }), false);
+  assert.equal(isBug({}), false);
 });

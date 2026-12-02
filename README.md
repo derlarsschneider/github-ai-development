@@ -175,6 +175,21 @@ Der Tester soll finden, was der Entwickler übersehen hat, und nicht nur dessen 
 - Ein nicht oder nur teilweise erfülltes Akzeptanzkriterium ergibt immer `tests_failed`, auch wenn kein Test rot ist.
 - Der Testbericht enthält die Zeile „Was ich zu brechen versucht habe“.
 
+### Bugs
+
+Trägt ein Issue neben `ai-development` das Label `bug`, gilt ein eigener Ablauf:
+
+| Rolle | Besonderheit |
+|---|---|
+| **Requirements Engineer** | Prüft statt der vier Mindestkriterien: Reproduktion, erwartetes Verhalten, tatsächliches Verhalten, Version/Umgebung. Fehlt etwas, fragt er mit Vorschlägen nach. Das Kriterium „Regressionstest vorhanden, der ohne Fix fehlschlägt“ ist immer dabei. |
+| **Entwickler** | Schreibt zuerst den Regressionstest, committet ihn separat (`test: reproduce …`) und behebt dann den Fehler. Lässt sich der Fehler nicht reproduzieren oder nicht automatisiert testen, fragt er nach. |
+| **Tester** | Weist nach, dass der Regressionstest ohne Fix wegen des gemeldeten Fehlers fehlschlägt und mit Fix grün ist. Die Gegenprobe ist Pflicht, ein Kompilierfehler zählt nicht. Ohne Nachweis: `tests_failed`, außer ein Mensch hat entschieden, dass kein automatisierter Test nötig ist. |
+
+- **`bug` vor oder zusammen mit `ai-development` setzen.** Das Label wird bei jedem Lauf aus dem auslösenden Event gelesen. Nachträglich gesetzt, gilt es erst ab dem nächsten Lauf.
+- **Produktionsfehler ebenfalls als Issue erfassen**, auch kleine. Ein Hand-PR läuft an Test und Review vorbei und taucht in keiner Statistik auf.
+- Die Vorlage `templates/ISSUE_TEMPLATE/bug.yml` fragt alle Angaben ab. Sie setzt nur `bug`; die KI startet erst, wenn ein Mensch `ai-development` setzt.
+- **Ohne Freigabe (optional):** Mit `skip_bug_approval: 'true'` an der Action `run` startet die Implementierung direkt, wenn der Requirements Engineer eine vollständige Reproduktion meldet und weder Annahmen noch Split-Vorschlag noch Feedback offen sind. Standard ist `'false'`.
+
 ### Rücksprünge
 
 Rücksprünge sind ausdrücklich vorgesehen. Ein Iterationszähler im Status der Issue-Beschreibung begrenzt die Anzahl der Durchläufe. Wird das Limit erreicht, eskaliert das System per `ai:needs-human` an einen Menschen.
@@ -421,7 +436,7 @@ Der GitHub-only-Ansatz kommt ohne eigene Infrastruktur aus. Werden später Funkt
 🚧 Prototyp. Die Actions laufen im Projekt TeamWorkTime. Der Prototyp weicht in einigen Punkten vom Zielbild oben ab:
 
 - Statt einer GitHub App nutzt er einen fine-grained PAT (`AI_PAT`).
-- Die Freigabe der Anforderungen ist immer aktiv, eine Konfigurationsdatei `.github/ai-development.yml` gibt es noch nicht.
+- Die Freigabe der Anforderungen ist immer aktiv (Ausnahme: [Bugs](#bugs) mit `skip_bug_approval`), eine Konfigurationsdatei `.github/ai-development.yml` gibt es noch nicht.
 
 ## Aufbau dieses Repositorys
 
@@ -434,6 +449,7 @@ run/action.yml                           # Action: Agentenlauf und Auswertung
 .github/ai/test/                         # Tests: node --test '.github/ai/test/**/*.test.mjs'
 .github/ai-roles/                        # Rollen-Prompts
 templates/workflows/ai-development.yml   # Vorlage für die Workflow-Datei des Projekts
+templates/ISSUE_TEMPLATE/bug.yml         # Vorlage für Bug-Issues
 docs/                                    # Pläne und Notizen
 ```
 
@@ -446,6 +462,7 @@ Die Actions bringen Orchestrierung und Rollen-Prompts aus diesem Repository mit,
 3. Die Secrets anlegen (siehe Voraussetzungen). Der PAT braucht nur Rechte auf das eigene Projekt.
 4. Projektkonventionen in einer `CLAUDE.md` im Projekt festhalten.
 5. Das Label `ai-development` anlegen.
+6. Optional: `templates/ISSUE_TEMPLATE/bug.yml` nach `.github/ISSUE_TEMPLATE/` kopieren (siehe [Bugs](#bugs)).
 
 Projekte nutzen `@v1`. Der Tag zeigt immer auf das neueste Release `v1.x.y`, eine Änderung auf `main` wirkt also nicht sofort auf alle Projekte. Zum Testen einer Änderung kann ein Projekt vorübergehend einen Branch angeben, z. B. `@main`.
 

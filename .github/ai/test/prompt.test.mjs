@@ -124,3 +124,34 @@ test('requirements engineer estimates size and highlights risky assumptions', ()
     assert.ok(p.includes(text), text);
   }
 });
+
+const BUG_PHASES = { requirements: 'requirements-engineer.md', develop: 'developer.md', test: 'tester.md' };
+
+test('bug flow adds its text only to bug issues', () => {
+  for (const [phase, file] of Object.entries(BUG_PHASES)) {
+    const extra = read(`bug/${file}`);
+    assert.ok(buildPrompt(phase, { ...ctx, bug: true }, rolesDir).includes(extra), phase);
+    assert.ok(!buildPrompt(phase, ctx, rolesDir).includes(extra), phase);
+    assert.doesNotMatch(extra, /flutter|dart|supabase|teamworktime/i, phase);
+  }
+  for (const phase of ['review', 'security']) {
+    assert.equal(buildPrompt(phase, { ...ctx, bug: true }, rolesDir), buildPrompt(phase, ctx, rolesDir));
+  }
+});
+
+test('bug prompts demand reproduction, a separate red test and proof', () => {
+  const has = (phase, texts) => {
+    const p = buildPrompt(phase, { ...ctx, bug: true }, rolesDir);
+    for (const text of texts) assert.ok(p.includes(text), `${phase}: ${text}`);
+  };
+  has('requirements', ['**Reproduction**', '**Actual behavior**', '**Version / environment**', 'A regression test exists that fails without the fix']);
+  has('develop', ['test: reproduce', 'needs_clarification', 'decided by a person']);
+  has('test', ['may not be skipped', 'does not compile', 'without this proof', 'decided by a person']);
+});
+
+test('only an allowed bug run may skip the approval', () => {
+  const allowed = /may be skipped/;
+  assert.match(buildPrompt('requirements', { ...ctx, bug: true, skipBugApproval: true }, rolesDir), allowed);
+  assert.doesNotMatch(buildPrompt('requirements', { ...ctx, bug: true }, rolesDir), allowed);
+  assert.doesNotMatch(buildPrompt('requirements', { ...ctx, skipBugApproval: true }, rolesDir), allowed);
+});

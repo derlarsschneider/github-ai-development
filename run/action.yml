@@ -27,6 +27,10 @@ inputs:
     description: Additional Claude Code tool rules for Developer and Tester, separated by commas or newlines, e.g. "Bash(npm:*),Bash(node:*)". Never given to the Reviewer or Security Reviewer.
     required: false
     default: ''
+  skip_bug_approval:
+    description: Set to 'true' to start the development of issues with the label "bug" without /approve if the Requirements Engineer reports a complete reproduction.
+    required: false
+    default: 'false'
 
 runs:
   using: composite
@@ -78,6 +82,7 @@ runs:
         PHASE: ${{ steps.route.outputs.phase }}
         ISSUE: ${{ steps.route.outputs.issue }}
         AI_CHECKS: ${{ inputs.checks }}
+        AI_SKIP_BUG_APPROVAL: ${{ inputs.skip_bug_approval }}
       run: ${AI_NODE:-node} "$GITHUB_ACTION_PATH/../.github/ai/cli.mjs" prompt "$PHASE" "$ISSUE"
 
     - name: Compose tools
@@ -128,6 +133,7 @@ runs:
         PHASE: ${{ steps.route.outputs.phase }}
         ISSUE: ${{ steps.route.outputs.issue }}
         AI_JOB_STATUS: ${{ inputs.job_status }}
+        AI_SKIP_BUG_APPROVAL: ${{ inputs.skip_bug_approval }}
         AI_SETUP_ERROR: ${{ steps.ready.outputs.reason }}
       run: ${AI_NODE:-node} "$GITHUB_ACTION_PATH/../.github/ai/cli.mjs" finish "$PHASE" "$ISSUE"
 

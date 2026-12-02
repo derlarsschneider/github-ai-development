@@ -116,3 +116,16 @@ test('failure comment says where the unfinished work was saved', () => {
   assert.match(p.failureComment, /abc1234/);
   assert.doesNotMatch(planFinish(st('develop'), 'develop', failed).failureComment, /saved on branch/);
 });
+
+test('approval is skipped only if allowed and the reproduction is complete', () => {
+  const next = (result, skipApproval) => planFinish(null, 'requirements', { ok: true, status: 'done', ...result }, { skipApproval }).addLabel;
+  assert.equal(next({ reproductionComplete: true }, true), 'ai:develop');
+  assert.equal(next({}, true), 'ai:awaiting-approval');
+  assert.equal(next({ reproductionComplete: true }, false), 'ai:awaiting-approval');
+  assert.equal(next({ status: 'needs_clarification', reproductionComplete: true }, true), 'ai:needs-human');
+});
+
+test('skipping the approval counts no iteration', () => {
+  const plan = planFinish(null, 'requirements', { ok: true, status: 'done', reproductionComplete: true }, { skipApproval: true });
+  assert.deepEqual(plan.state, { phase: 'develop', iteration: 0, resume: null });
+});

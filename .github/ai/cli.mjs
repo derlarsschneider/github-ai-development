@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Entry point for the AI Development workflow.
 // Usage: node cli.mjs <route|init|prompt|tools|finish|resume|approve|revise> [phase] [issue]
-// Project inputs come from the environment: AI_CHECKS, AI_TOOLS, AI_JOB_STATUS, AI_SETUP_ERROR.
+// Project inputs come from the environment: AI_CHECKS, AI_TOOLS, AI_JOB_STATUS, AI_SETUP_ERROR, AI_SKIP_BUG_APPROVAL.
 import { readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROLES, PHASES, labelFor } from './lib/model.mjs';
-import { route, TRIGGER_LABEL } from './lib/route.mjs';
+import { route, isBug, TRIGGER_LABEL } from './lib/route.mjs';
 import { hasAiBlock, initAiBlock, readState, writeState } from './lib/issue-body.mjs';
 import { finishResult } from './lib/result.mjs';
 import { planFinish, planResume, planApprove, planRevise } from './lib/finish.mjs';
@@ -48,8 +48,18 @@ function output(values) {
   }
 }
 
+function eventPayload() {
+  return JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+}
+
+// Bug flow of this run. skipApproval is an opt-in of the project's workflow file.
+function bugMode() {
+  const bug = isBug(eventPayload());
+  return { bug, skipApproval: bug && process.env.AI_SKIP_BUG_APPROVAL === 'true' };
+}
+
 function cmdRoute() {
-  const payload = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+  const payload = eventPayload();
   let decision = route(process.env.GITHUB_EVENT_NAME, payload);
 
   if (decision.action !== 'skip' && process.env.AI_SKIP_PERMISSION !== '1') {
@@ -85,12 +95,15 @@ function cmdInit(issue) {
 
 function cmdPrompt(phase, issue) {
   const state = readState(github.getIssue(issue).body);
+  const { bug, skipApproval } = bugMode();
   const prompt = buildPrompt(phase, {
     repo: process.env.GITHUB_REPOSITORY,
     issue,
     branch: branchFor(issue),
     iteration: state?.iteration ?? 0,
     checks: parseChecks(process.env.AI_CHECKS),
+    bug,
+    skipBugApproval: skipApproval,
   }, ROLES_DIR);
   const file = join(process.env.RUNNER_TEMP ?? '.', 'prompt.md');
   writeFileSync(file, prompt);
@@ -135,7 +148,7 @@ function cmdFinish(phase, issue) {
 
   // Re-read right before writing so agent edits to the description are kept.
   const { body } = github.getIssue(issue);
-  const plan = planFinish(readState(body), phase, result, { wip });
+  const plan = planFinish(readState(body), phase, result, { wip, skipApproval: bugMode().skipApproval });
   if (hasAiBlock(body)) {
     const usage = usageFromClaude(claudeOutput);
     const rows = [...readUsage(body), { role: ROLES[phase].name, result: result.ok ? result.status : 'failed', ...usage }];

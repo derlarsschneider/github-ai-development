@@ -2,9 +2,15 @@
 import { phaseForLabel } from './model.mjs';
 
 export const TRIGGER_LABEL = 'ai-development';
+export const BUG_LABEL = 'bug';
 export const AGENT_MARKER = '<!-- ai-agent -->';
 
 const APPROVE_RE = /^\/approve(\s|$)/i;
+
+// Read from the event, not from the live issue: an agent could change the labels during its run.
+export function isBug(payload) {
+  return (payload?.issue?.labels ?? []).some((l) => l.name === BUG_LABEL);
+}
 
 const skip = (reason) => ({ action: 'skip', reason });
 

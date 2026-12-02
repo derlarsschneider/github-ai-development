@@ -10,8 +10,9 @@ const wipNote = (wip) => (wip
 
 const failure = (message, wip) => `${AGENT_MARKER}\n⚠️ **AI Development stopped:** ${message}${wipNote(wip)}\n\nFix the cause and set the label of the phase to retry.`;
 
+// `skipApproval`: the project lets bugs with a complete reproduction start without approval.
 // `wip` ({ branch, sha }) is set when the workflow saved the changes of an interrupted run.
-export function planFinish(state, phase, result, { wip = null } = {}) {
+export function planFinish(state, phase, result, { wip = null, skipApproval = false } = {}) {
   const current = { ...DEFAULT_STATE, ...state };
   const removeLabel = labelFor(phase);
   const fail = (message) => ({
@@ -24,7 +25,7 @@ export function planFinish(state, phase, result, { wip = null } = {}) {
 
   if (!result.ok) return fail(`phase "${phase}" did not report a valid result. ${result.error}`);
 
-  const next = transition(phase, result.status);
+  const next = transition(phase, result.status, skipApproval && result.reproductionComplete ? { approval: false } : {});
   let iteration = current.iteration;
   if (next === 'develop' && phase !== 'develop' && phase !== 'requirements') {
     iteration += 1;

@@ -1,7 +1,12 @@
 // Builds the full prompt for one agent run.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROLES, commentHeader } from './model.mjs';
+
+const SKIP_APPROVAL = `## Approval of this bug
+
+The approval may be skipped in this project. It is skipped if **all** of these are true: every bug criterion is met, you made no assumptions, you propose no split, and no person gave feedback on earlier requirements. Then do not ask for approval in step 5: post only the summary and say that development starts directly. Report \`done\` with the additional field \`"reproductionComplete": true\` in \`.ai-result.json\`. Otherwise ask for approval as usual and leave the field out.
+`;
 
 export function buildPrompt(phase, ctx, rolesDir) {
   const role = ROLES[phase];
@@ -28,5 +33,10 @@ export function buildPrompt(phase, ctx, rolesDir) {
     ] : []),
   ].join('\n');
 
-  return [common, roleText, context].join('\n\n');
+  // Only the roles that work differently on a bug have a file here.
+  const bugFile = join(rolesDir, 'bug', role.prompt);
+  const bugText = ctx.bug && existsSync(bugFile) ? [readFileSync(bugFile, 'utf8')] : [];
+  if (phase === 'requirements' && ctx.bug && ctx.skipBugApproval) bugText.push(SKIP_APPROVAL);
+
+  return [common, roleText, ...bugText, context].join('\n\n');
 }
