@@ -85,6 +85,13 @@ test('tester prompt is adversarial and runs a counter-check', () => {
   }
 });
 
+test('tester prompt covers every variant of a criterion and attacks every production file', () => {
+  const p = buildPrompt('test', ctx, rolesDir);
+  for (const text of ['every variant', 'variant table', 'A variant without a test', 'per changed production file', 'missing attacking test']) {
+    assert.ok(p.includes(text), text);
+  }
+});
+
 test('reviewer prompts explain blocked and the test report', () => {
   for (const phase of ['review', 'security']) {
     const p = buildPrompt(phase, ctx, rolesDir);
