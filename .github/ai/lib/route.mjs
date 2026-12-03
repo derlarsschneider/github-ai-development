@@ -2,9 +2,21 @@
 import { phaseForLabel } from './model.mjs';
 
 export const TRIGGER_LABEL = 'ai-development';
+export const BUG_LABEL = 'bug';
 export const AGENT_MARKER = '<!-- ai-agent -->';
 
 const APPROVE_RE = /^\/approve(\s|$)/i;
+
+// Read from the event, not from the live issue: an agent could change the labels during its run.
+export function isBug(payload) {
+  return (payload?.issue?.labels ?? []).some((l) => l.name?.toLowerCase() === BUG_LABEL);
+}
+
+// `optIn`: action input skip_bug_approval. Anything but 'true' keeps the approval.
+export function bugMode(payload, optIn) {
+  const bug = isBug(payload);
+  return { bug, skipApproval: bug && optIn === 'true' };
+}
 
 const skip = (reason) => ({ action: 'skip', reason });
 

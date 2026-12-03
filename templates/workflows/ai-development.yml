@@ -61,5 +61,7 @@ jobs:
           checks: |
             flutter analyze
             flutter test
+          # Bugs (label "bug") with a complete reproduction may start without /approve:
+          # skip_bug_approval: 'true'
           # Extra tools for Developer and Tester (Claude Code syntax). The reviewers never get them.
           tools: Bash(flutter:*),Bash(dart:*)

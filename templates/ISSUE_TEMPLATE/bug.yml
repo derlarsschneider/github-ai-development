@@ -1,0 +1,34 @@
+# Copy this file to .github/ISSUE_TEMPLATE/ of your project. The label "bug" must exist.
+# It does not start the AI: a person adds the label "ai-development" for that.
+name: Bug
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: The steps or the input that trigger the bug
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happens instead? Include the exact error message. Do not post passwords, tokens or personal data.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Version / environment
+      description: The version or commit, platform and configuration where the bug occurs
+    validations:
+      required: true
