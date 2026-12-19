@@ -23,7 +23,7 @@ export const ROLES = {
     icon: '📋',
     prompt: 'requirements-engineer.md',
     maxTurns: 30,
-    tools: [...READ, 'Write', 'Bash(gh issue:*)'],
+    tools: [...READ, 'Edit', 'Write', 'Bash(gh issue:*)'],
     statuses: ['done', 'needs_clarification'],
   },
   develop: {
