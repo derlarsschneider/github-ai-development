@@ -80,6 +80,11 @@ test('role statuses match the transition table', () => {
   assert.deepEqual(PHASES.map((p) => ROLES[p].maxTurns), [30, 60, 40, 30, 30]);
 });
 
+test('requirements engineer may correct its issue draft with Edit, but has no git access', () => {
+  for (const tool of ['Write', 'Edit']) assert.ok(ROLES.requirements.tools.includes(tool), tool);
+  assert.ok(!ROLES.requirements.tools.some((t) => t.startsWith('Bash(git')));
+});
+
 test('reviewer and security reviewer may not edit files or push', () => {
   for (const phase of ['review', 'security']) {
     assert.ok(!ROLES[phase].tools.includes('Edit'), phase);
