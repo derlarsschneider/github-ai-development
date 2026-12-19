@@ -7,7 +7,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROLES, PHASES, labelFor } from './lib/model.mjs';
 import { route, TRIGGER_LABEL } from './lib/route.mjs';
-import { hasAiBlock, initAiBlock, readState, writeState } from './lib/issue-body.mjs';
+import { hasAiBlock, initAiBlock, repairAiBlock, readState, writeState } from './lib/issue-body.mjs';
 import { finishResult } from './lib/result.mjs';
 import { planFinish, planResume, planApprove, planRevise } from './lib/finish.mjs';
 import { buildPrompt } from './lib/prompt.mjs';
@@ -29,6 +29,14 @@ const TRUSTED = ['admin', 'maintain', 'write'];
 
 const branchFor = (issue) => `ai/issue-${issue}`;
 const log = (msg) => console.log(`[ai] ${msg}`);
+
+// The issue description with an intact AI block, see repairAiBlock.
+function issueBody(issue) {
+  const { body } = github.getIssue(issue);
+  const repaired = repairAiBlock(body);
+  if (repaired !== body) log('the end marker of the AI block was missing, restored');
+  return repaired;
+}
 
 function withStatus(body, issue, state) {
   const branch = branchFor(issue);
@@ -73,7 +81,7 @@ function cmdRoute() {
 }
 
 function cmdInit(issue) {
-  const { body } = github.getIssue(issue);
+  const body = issueBody(issue);
   if (hasAiBlock(body)) {
     log('AI block already exists, nothing to do');
     return;
@@ -84,7 +92,7 @@ function cmdInit(issue) {
 }
 
 function cmdPrompt(phase, issue) {
-  const state = readState(github.getIssue(issue).body);
+  const state = readState(issueBody(issue));
   const prompt = buildPrompt(phase, {
     repo: process.env.GITHUB_REPOSITORY,
     issue,
@@ -134,7 +142,7 @@ function cmdFinish(phase, issue) {
   }
 
   // Re-read right before writing so agent edits to the description are kept.
-  const { body } = github.getIssue(issue);
+  const body = issueBody(issue);
   const plan = planFinish(readState(body), phase, result, { wip });
   if (hasAiBlock(body)) {
     const usage = usageFromClaude(claudeOutput);
@@ -179,12 +187,12 @@ function publishFollowUpsUnsafe(issue) {
     log(`could not look up PR: ${e.message}`);
   }
   const ctx = { issue, pr };
-  const items = readFollowUps(github.getIssue(issue).body);
+  const items = readFollowUps(issueBody(issue));
   // Save after every change, re-reading first so agent edits to the description are kept.
   // A lost issue number would create the issue again on a later run.
   const save = () => {
     try {
-      github.setIssueBody(issue, writeFollowUps(github.getIssue(issue).body, items));
+      github.setIssueBody(issue, writeFollowUps(issueBody(issue), items));
     } catch (e) {
       log(`could not save follow-ups: ${e.message}`);
     }
@@ -219,12 +227,12 @@ function publishFollowUpsUnsafe(issue) {
     log('no PR found, closing comment skipped');
     return;
   }
-  github.commentPr(pr, closingComment({ criteria: readCriteria(github.getIssue(issue).body), items }));
+  github.commentPr(pr, closingComment({ criteria: readCriteria(issueBody(issue)), items }));
 }
 
 // Applies a label change that needs no agent run (resume, approve, revise).
 function applyPlan(issue, planner) {
-  const { body } = github.getIssue(issue);
+  const body = issueBody(issue);
   const plan = planner(readState(body));
   if (hasAiBlock(body)) github.setIssueBody(issue, withStatus(writeState(body, plan.state), issue, plan.state));
   github.swapLabels(issue, plan.removeLabel, plan.addLabel);

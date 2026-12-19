@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hasAiBlock, initAiBlock, readState, writeState } from '../lib/issue-body.mjs';
+import { hasAiBlock, initAiBlock, repairAiBlock, readState, writeState } from '../lib/issue-body.mjs';
 
 const original = 'Als Nutzer möchte ich mich einloggen können.\n\n- Punkt A';
 const START = { phase: 'requirements', iteration: 0, resume: null };
@@ -51,4 +51,24 @@ test('null body is treated as empty', () => {
   assert.equal(hasAiBlock(null), false);
   assert.equal(readState(null), null);
   assert.ok(initAiBlock(null, 'ai/issue-1').includes('<!-- ai-development:start -->'));
+});
+
+test('repairAiBlock restores a lost end marker and keeps everything else', () => {
+  const intact = initAiBlock(original, 'ai/issue-7');
+  const damaged = `${intact.replace('\n<!-- ai-development:end -->', '')}\n\n## Anforderungen\n- X\n`;
+  const repaired = repairAiBlock(damaged);
+  assert.ok(repaired.startsWith(damaged.trimEnd()));
+  assert.ok(repaired.endsWith('- X\n<!-- ai-development:end -->\n'));
+  assert.deepEqual(readState(repaired), START);
+});
+
+test('repairAiBlock changes neither intact bodies nor bodies without block', () => {
+  for (const body of [original, '', initAiBlock(original, 'ai/issue-7')]) assert.equal(repairAiBlock(body), body);
+  assert.equal(repairAiBlock(null), '');
+});
+
+test('repairAiBlock ignores an end marker quoted above the block', () => {
+  const quoted = 'The role drops `<!-- ai-development:end -->`.';
+  const damaged = initAiBlock(original, 'ai/issue-7').replace(original, quoted).replace(/\n<!-- ai-development:end -->$/, '');
+  assert.ok(repairAiBlock(damaged).endsWith('\n<!-- ai-development:end -->\n'));
 });

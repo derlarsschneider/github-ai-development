@@ -12,6 +12,15 @@ export function hasAiBlock(body) {
   return text.includes(START) && text.includes(END);
 }
 
+// Agents rewrite the whole description and sometimes drop the end marker. Without it the state
+// can neither be read nor saved, so it is restored at the end of the description.
+export function repairAiBlock(body) {
+  const text = body ?? '';
+  const start = text.indexOf(START);
+  if (start === -1 || text.indexOf(END, start) !== -1) return text;
+  return `${text.trimEnd()}\n${END}\n`;
+}
+
 export function initAiBlock(body, branch) {
   const text = body ?? '';
   if (hasAiBlock(text)) return text;
