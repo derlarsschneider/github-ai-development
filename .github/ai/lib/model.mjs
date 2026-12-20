@@ -38,7 +38,7 @@ export const ROLES = {
     name: 'Tester',
     icon: '🧪',
     prompt: 'tester.md',
-    maxTurns: 40,
+    maxTurns: 60,
     tools: WRITE_CODE,
     statuses: ['tests_passed', 'tests_failed'],
   },
