@@ -135,7 +135,7 @@ Reviewer und Security Reviewer können zusätzlich `blocked` melden, wenn sich e
 | Analyse | **Requirements Engineer** | Anforderungen und Akzeptanzkriterien in der Issue-Beschreibung, ggf. Rückfragen als Issue-Kommentar |
 | Freigabe | **Mensch** | `/approve` als Issue-Kommentar oder Feedback zu den Anforderungen |
 | Umsetzung | **Softwareentwickler** | Branch `ai/issue-<nr>` mit der Implementierung, Draft-PR mit `Closes #<issue>` |
-| Qualitätssicherung | **Tester** | Eigene Angriffstests, Gegenprobe gegen `main`, Testbericht als PR-Kommentar |
+| Qualitätssicherung | **Tester** | Eigene Tests für Abläufe und Angriffe, Nachweis wirksamer Tests, Testbericht als PR-Kommentar |
 | Review | **Reviewer** | Code-Review im PR mit Abgleich des Testberichts, Freigabe oder Änderungsanforderung |
 | Security Review | **Security Reviewer** | Prüfung des PR auf Sicherheitslücken, Freigabe oder Änderungsanforderung |
 
@@ -166,15 +166,17 @@ Damit die Freigabe eine echte Prüfung ist, hebt der Requirements Engineer in se
 
 Der Befehl `/approve` ist bewusst sprachunabhängig und eindeutig, damit kein Agent interpretieren muss, ob „passt so, aber …“ eine Freigabe ist. Die Freigabe ist standardmäßig aktiv und lässt sich pro Repository abschalten (`approval: false`, siehe [Konfiguration](#rollen-und-ablauf-konfigurieren)).
 
-### Test: Angriffstests und Gegenprobe
+### Test: Abläufe, Angriffe und Nachweis
 
 Der Tester soll finden, was der Entwickler übersehen hat, und nicht nur dessen Tests den Akzeptanzkriterien zuordnen:
 
 - Er zerlegt jedes Akzeptanzkriterium in alle genannten Varianten (Komponente, Feld, Größe, Einstellung, Zustand) und nennt im Testbericht je Variante den Test. Fehlende Tests ergänzt er; eine Variante ohne Test macht das Kriterium nur teilweise erfüllt.
-- Pro geänderter Produktivdatei schreibt er mindestens einen eigenen Test, der versucht, die Umsetzung zu brechen (Grenzwerte, ungültige Eingaben, Missbrauch, Nebenläufigkeit, Rechte, Fehlerpfade). Eine Datei ohne Angriffstest ist nur mit konkreter Begründung zulässig.
-- **Gegenprobe:** Nachdem seine Tests gepusht sind, setzt er die geänderten Produktionsdateien mit `git restore` auf den Stand zurück, von dem der Branch abgezweigt ist (`git merge-base origin/main HEAD`), und führt die neuen Tests in einem Lauf aus. Ein neuer Test, der dort ebenfalls grün ist, prüft nichts Neues und wird im Testbericht markiert. Danach stellt er den Branch wieder her. Bricht der Lauf mitten in der Gegenprobe ab, erkennt der Workflow das an der Datei `.ai-baseline` und sichert den zurückgesetzten Stand nicht als `wip:`-Commit.
-- Ein nicht oder nur teilweise erfülltes Akzeptanzkriterium ergibt immer `tests_failed`, auch wenn kein Test rot ist.
-- Der Testbericht enthält den Abschnitt „Was ich zu brechen versucht habe“ mit einer Zeile je Produktivdatei.
+- **Abläufe statt nur Eingaben:** Speichert oder überträgt die Änderung Daten oder reagiert sie auf Ereignisse, testet er mindestens drei Abläufe aus zwei oder mehr Ereignissen (z. B. Speichern schlägt fehl, Eintrag wird gelöscht, Speicher geht wieder). Dazu kommen Grenzwerte, ungültige Eingaben, Missbrauch, Rechte und Fehlerpfade. Jede geänderte Produktivdatei ist von mindestens einem Ablauf oder Angriff erfasst; „braucht eine Verbindung“ gilt nicht als Ausnahme.
+- **Ergebnisse zu Ende verfolgen:** Nimmt der Code einen ungewöhnlichen Wert an, prüft der Tester auch, was beim Lesen und Anzeigen damit passiert, bevor er das Verhalten als richtig festschreibt.
+- **Nach einer Korrektur** schreibt er mindestens einen neuen Ablauf rund um die geänderte Stelle.
+- **Nachweis, dass die Tests rot werden können:** Nachdem seine Tests gepusht sind, macht er bei neuem Verhalten für ein bis drei Kriterien die entscheidende Codezeile vorübergehend kaputt. Bleibt der zugehörige Test grün, gilt das Kriterium als nicht abgedeckt. Bei geändertem Verhalten führt er zusätzlich die Gegenprobe aus: Er setzt die Produktionsdateien mit `git restore` auf den Stand zurück, von dem der Branch abgezweigt ist, und markiert neue Tests, die dort ebenfalls grün sind. Danach stellt er den Branch wieder her. Bricht der Lauf mittendrin ab, erkennt der Workflow das an der Datei `.ai-baseline` und sichert den veränderten Stand nicht als `wip:`-Commit.
+- Ein nicht oder nur teilweise erfülltes Akzeptanzkriterium ergibt immer `tests_failed`, auch wenn kein Test rot ist. Dasselbe gilt, wenn ein Ablauf Daten verliert, verfälscht oder preisgibt oder etwas nicht mehr funktioniert, das vorher ging.
+- Der Testbericht enthält den Abschnitt „Was ich zu brechen versucht habe“ mit einer Tabelle der Abläufe und einer Zeile je Produktivdatei.
 
 ### Rücksprünge
 

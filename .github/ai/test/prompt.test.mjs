@@ -87,9 +87,18 @@ test('tester prompt is adversarial and runs a counter-check', () => {
 
 test('tester prompt covers every variant of a criterion and attacks every production file', () => {
   const p = buildPrompt('test', ctx, rolesDir);
-  for (const text of ['every variant', 'variant table', 'A variant without a test', 'per changed production file', 'missing attacking test']) {
+  for (const text of ['every variant', 'variant table', 'A variant without a test', 'Every changed production file', 'missing attacking test']) {
     assert.ok(p.includes(text), text);
   }
+});
+
+test('tester prompt attacks flows, follows values to the end and proves that tests can fail', () => {
+  const p = read('tester.md');
+  for (const text of ['**Attack flows, not only inputs.**', 'states and events', 'at least three flows', 'two or more events', 'other devices', 'Follow every result to its end', 'is not a reason', 'New behavior: break the code', 'must turn red', 'Changed behavior: counter-check', 'After a fix', 'at least one new flow', 'flow table']) {
+    assert.ok(p.includes(text), text);
+  }
+  // Step 6 is referenced by number from other prompts and covers both proofs.
+  assert.match(p, /^6\. \*\*Prove that the tests can fail\.\*\*/m);
 });
 
 test('reviewer prompts explain blocked and the test report', () => {
