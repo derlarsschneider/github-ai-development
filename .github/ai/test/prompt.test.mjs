@@ -85,6 +85,22 @@ test('tester prompt is adversarial and runs a counter-check', () => {
   }
 });
 
+test('tester prompt covers every variant of a criterion and attacks every production file', () => {
+  const p = buildPrompt('test', ctx, rolesDir);
+  for (const text of ['every variant', 'variant table', 'A variant without a test', 'Every changed production file', 'missing attacking test']) {
+    assert.ok(p.includes(text), text);
+  }
+});
+
+test('tester prompt attacks flows, follows values to the end and proves that tests can fail', () => {
+  const p = read('tester.md');
+  for (const text of ['**Attack flows, not only inputs.**', 'states and events', 'at least three flows', 'two or more events', 'other devices', 'Follow every result to its end', 'is not a reason', 'New behavior: break the code', 'must turn red', 'Changed behavior: counter-check', 'After a fix', 'at least one new flow', 'flow table']) {
+    assert.ok(p.includes(text), text);
+  }
+  // Step 6 is referenced by number from other prompts and covers both proofs.
+  assert.match(p, /^6\. \*\*Prove that the tests can fail\.\*\*/m);
+});
+
 test('reviewer prompts explain blocked and the test report', () => {
   for (const phase of ['review', 'security']) {
     const p = buildPrompt(phase, ctx, rolesDir);
@@ -146,7 +162,7 @@ test('bug prompts demand reproduction, a separate red test and proof', () => {
   };
   has('requirements', ['**Reproduction**', '**Actual behavior**', '**Version / environment**', 'A regression test exists that fails without the fix']);
   has('develop', ['test: reproduce', 'stubs', 'already contains part of the fix', 'needs_clarification', 'decided by a person']);
-  has('test', ['may not be skipped', 'does not compile', 'every changed file except the regression test', 'test commit', 'without this proof', 'decided by a person']);
+  has('test', ['may not be skipped', 'not even if the tests do not compile on the base', 'before you break any code yourself', 'does not compile', 'every changed file except the regression test', 'test commit', 'without this proof', 'decided by a person']);
 });
 
 test('only an allowed bug run may skip the approval', () => {

@@ -23,7 +23,7 @@ export const ROLES = {
     icon: '📋',
     prompt: 'requirements-engineer.md',
     maxTurns: 30,
-    tools: [...READ, 'Write', 'Bash(gh issue:*)'],
+    tools: [...READ, 'Edit', 'Write', 'Bash(gh issue:*)'],
     statuses: ['done', 'needs_clarification'],
   },
   develop: {
@@ -38,7 +38,7 @@ export const ROLES = {
     name: 'Tester',
     icon: '🧪',
     prompt: 'tester.md',
-    maxTurns: 40,
+    maxTurns: 60,
     tools: WRITE_CODE,
     statuses: ['tests_passed', 'tests_failed'],
   },

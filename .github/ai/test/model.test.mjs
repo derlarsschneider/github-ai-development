@@ -77,7 +77,12 @@ test('role statuses match the transition table', () => {
   assert.deepEqual(ROLES.test.statuses, ['tests_passed', 'tests_failed']);
   assert.deepEqual(ROLES.review.statuses, ['approved', 'changes_requested', 'blocked']);
   assert.deepEqual(ROLES.security.statuses, ['approved', 'changes_requested', 'blocked']);
-  assert.deepEqual(PHASES.map((p) => ROLES[p].maxTurns), [30, 60, 40, 30, 30]);
+  assert.deepEqual(PHASES.map((p) => ROLES[p].maxTurns), [30, 60, 60, 30, 30]);
+});
+
+test('requirements engineer may correct its issue draft with Edit, but has no git access', () => {
+  for (const tool of ['Write', 'Edit']) assert.ok(ROLES.requirements.tools.includes(tool), tool);
+  assert.ok(!ROLES.requirements.tools.some((t) => t.startsWith('Bash(git')));
 });
 
 test('reviewer and security reviewer may not edit files or push', () => {

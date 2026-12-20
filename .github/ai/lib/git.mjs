@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-// The Tester creates this file while production code is reset to origin/main for its counter-check.
+// The Tester creates this file while production code is temporarily broken or reset to the branch base (step 6).
 export const BASELINE_MARKER = '.ai-baseline';
 
 // Workflow files that must never be committed.
