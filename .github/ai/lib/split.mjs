@@ -40,6 +40,16 @@ export function partBody(part, { origin, next, position, total }) {
   return lines.join('\n');
 }
 
+export function splitFailedComment(created, parts) {
+  const missing = parts.slice(0, parts.length - created.length).map((p) => `"${p.title}"`);
+  return [
+    AGENT_MARKER,
+    `⚠️ **Split incomplete:** created ${created.map((n) => `#${n}`).join(', ') || 'nothing'}; missing ${missing.join(', ')}.`,
+    '',
+    'The workflow creates the missing parts at the next approval or requirements run of this issue.',
+  ].join('\n');
+}
+
 export function splitComment(createdInOrder) {
   const refs = createdInOrder.map((n) => `#${n}`);
   return [

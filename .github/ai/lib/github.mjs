@@ -8,8 +8,8 @@ function gh(args, input) {
 }
 
 export function getIssue(nr) {
-  const data = JSON.parse(gh(['issue', 'view', String(nr), ...repoArgs(), '--json', 'body,labels,state']));
-  return { body: data.body ?? '', labels: data.labels.map((l) => l.name), state: data.state };
+  const data = JSON.parse(gh(['issue', 'view', String(nr), ...repoArgs(), '--json', 'body,labels,state,author']));
+  return { body: data.body ?? '', labels: data.labels.map((l) => l.name), state: data.state, author: data.author?.login ?? null };
 }
 
 export function setIssueBody(nr, body) {
@@ -47,6 +47,15 @@ export function prReady(branch) {
 export function findPr(branch) {
   const out = gh(['pr', 'list', ...repoArgs(), '--head', branch, '--state', 'all', '--json', 'number', '--jq', '.[0].number // empty']).trim();
   return out ? Number(out) : null;
+}
+
+export function prMerged(branch) {
+  return Number(gh(['pr', 'list', ...repoArgs(), '--head', branch, '--state', 'merged', '--json', 'number', '--jq', 'length']).trim()) > 0;
+}
+
+// Login of the token owner (the workflow creates the split parts with it).
+export function currentUser() {
+  return gh(['api', 'user', '--jq', '.login']).trim();
 }
 
 export function permission(login) {

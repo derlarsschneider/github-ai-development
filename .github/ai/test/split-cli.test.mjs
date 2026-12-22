@@ -25,7 +25,7 @@ const stdin = () => fs.readFileSync(0, 'utf8');
 const [a, b, n] = args;
 if (a === 'issue' && b === 'view') {
   const m = meta(n);
-  console.log(JSON.stringify({ body: fs.readFileSync(path.join(dir, 'issue-' + n + '.md'), 'utf8'), labels: m.labels.map((name) => ({ name })), state: m.state }));
+  console.log(JSON.stringify({ body: fs.readFileSync(path.join(dir, 'issue-' + n + '.md'), 'utf8'), labels: m.labels.map((name) => ({ name })), state: m.state, author: { login: m.author ?? 'bot' } }));
 } else if (a === 'issue' && b === 'edit') {
   if (args.includes('--body-file')) fs.writeFileSync(path.join(dir, 'issue-' + n + '.md'), stdin());
   const m = meta(n);
@@ -35,10 +35,19 @@ if (a === 'issue' && b === 'view') {
 } else if (a === 'issue' && b === 'create') {
   const counter = path.join(dir, 'counter');
   const nr = fs.existsSync(counter) ? Number(fs.readFileSync(counter, 'utf8')) : 100;
+  if (String(nr) === process.env.FAKE_FAIL_CREATE_AT) { console.error('rate limit'); process.exit(1); }
   fs.writeFileSync(counter, String(nr + 1));
   fs.writeFileSync(path.join(dir, 'issue-' + nr + '.md'), stdin());
   saveMeta(nr, { title: opt('--title'), labels: all('--label'), state: 'OPEN' });
   console.log('https://github.com/o/r/issues/' + nr);
+} else if (a === 'pr' && b === 'list') {
+  const merged = fs.existsSync(path.join(dir, 'merged.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'merged.json'), 'utf8')) : [];
+  if (opt('--state') === 'merged') console.log(String(merged.includes(opt('--head')) ? 1 : 0));
+} else if (a === 'api' && b === 'user') {
+  console.log('bot');
+} else if (a === 'api') {
+  if (process.env.FAKE_PERMISSION_FAIL) { console.error('HTTP 404'); process.exit(1); }
+  console.log('admin');
 } else if (a === 'issue' && b === 'comment') {
   fs.appendFileSync(path.join(dir, 'comments-' + n + '.md'), stdin() + '\\n---\\n');
 }
@@ -49,11 +58,17 @@ const splitResult = { status: 'done', summary: 's', split: parts };
 const withState = (extra) => writeState(initAiBlock('Text', 'ai/issue-7'), { phase: 'requirements', iteration: 0, resume: null, ...extra });
 
 // issues: { <n>: { body, labels?, state? } }. Returns readers for the state after the command.
-function run(args, issues, { result, env = {} } = {}) {
+function run(args, issues, { result, env = {}, counter, merged = ['ai/issue-7'], event } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ai-split-'));
   for (const [n, issue] of Object.entries(issues)) {
     writeFileSync(join(dir, `issue-${n}.md`), issue.body);
-    writeFileSync(join(dir, `issue-${n}.json`), JSON.stringify({ labels: issue.labels ?? [], state: issue.state ?? 'OPEN' }));
+    writeFileSync(join(dir, `issue-${n}.json`), JSON.stringify({ labels: issue.labels ?? [], state: issue.state ?? 'OPEN', author: issue.author }));
+  }
+  if (counter) writeFileSync(join(dir, 'counter'), String(counter));
+  writeFileSync(join(dir, 'merged.json'), JSON.stringify(merged));
+  if (event) {
+    writeFileSync(join(dir, 'event.json'), JSON.stringify(event.payload));
+    env = { ...env, GITHUB_EVENT_PATH: join(dir, 'event.json'), GITHUB_EVENT_NAME: event.name };
   }
   writeFileSync(join(dir, 'gh'), FAKE_GH, { mode: 0o755 });
   if (result) writeFileSync(join(dir, '.ai-result.json'), JSON.stringify(result));
@@ -153,4 +168,43 @@ test('chain does nothing without a successor', () => {
 test('init takes over the successor from the marker', () => {
   const r = run(['init', '8'], { 8: { body: 'part 2\n<!-- ai-split next=9 -->' } });
   assert.equal(readState(r.body(8)).next, 9);
+});
+
+test('a split that fails part-way says so and is finished on approval with the stored parts', () => {
+  const r = run(['finish', 'requirements', '7'], { 7: { body: withState({}) } }, { result: splitResult, env: { ...on, FAKE_FAIL_CREATE_AT: '101' } });
+  const state = readState(r.body(7));
+  assert.deepEqual(state.splitCreated, [100]);
+  assert.deepEqual(state.splitParts, parts);
+  assert.equal(state.splitDone, undefined);
+  assert.match(r.comments(7), /Split incomplete/);
+
+  const a = run(['approve', '7'], { 7: { body: r.body(7) } }, { counter: 101 });
+  assert.deepEqual(a.created, ['B', 'A']);
+  assert.ok(a.body(101).endsWith('<!-- ai-split next=100 -->'));
+  const done = readState(a.body(7));
+  assert.equal(done.next, 102);
+  assert.equal(done.splitDone, true);
+  assert.equal(done.splitParts, undefined);
+  assert.equal(done.phase, 'develop');
+});
+
+test('a retry continues the stored split list, not a new one', () => {
+  const other = { status: 'done', summary: 's', split: [{ title: 'X', body: 'x' }, { title: 'Y', body: 'y' }] };
+  const r = run(['finish', 'requirements', '7'], { 7: { body: withState({ splitCreated: [100], splitParts: parts }) } }, { result: other, env: on, counter: 101 });
+  assert.deepEqual(r.created, ['B', 'A']);
+});
+
+test('chain needs a merged PR of the closed issue', () => {
+  const r = run(['chain', '7'], { 7: { body: withState({ next: 8 }), state: 'CLOSED' }, 8: { body: 'part 2' } }, { merged: [] });
+  assert.deepEqual(addedLabels(r, 8), []);
+});
+
+test('chain only starts a successor the workflow created', () => {
+  const r = run(['chain', '7'], { 7: { body: withState({ next: 8 }), state: 'CLOSED' }, 8: { body: 'part 2', author: 'stranger' } });
+  assert.deepEqual(addedLabels(r, 8), []);
+});
+
+test('route skips the event when the permission of the sender cannot be read', () => {
+  const payload = { action: 'closed', sender: { login: 'some-app[bot]' }, issue: { number: 7, labels: [], state_reason: 'completed' } };
+  assert.doesNotThrow(() => run(['route'], { 7: { body: 'x' } }, { event: { name: 'issues', payload }, env: { FAKE_PERMISSION_FAIL: '1' } }));
 });

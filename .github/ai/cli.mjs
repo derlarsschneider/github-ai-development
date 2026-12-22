@@ -20,7 +20,7 @@ import {
   mergeFollowUps, readFollowUps, writeFollowUps, publishable, searchQuery, findDuplicate,
   issueDraft, duplicateComment, readCriteria, closingComment, PROPOSED_LABEL,
 } from './lib/follow-ups.mjs';
-import { nextSplitStep, partBody, splitComment, chainNext, readSplitMarker } from './lib/split.mjs';
+import { nextSplitStep, partBody, splitComment, splitFailedComment, chainNext, readSplitMarker } from './lib/split.mjs';
 import * as github from './lib/github.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -63,7 +63,12 @@ function cmdRoute() {
 
   if (decision.action !== 'skip' && process.env.AI_SKIP_PERMISSION !== '1') {
     const login = payload.sender?.login;
-    const level = login ? github.permission(login) : 'none';
+    let level = 'none';
+    try {
+      if (login) level = github.permission(login);
+    } catch (e) {
+      log(`could not read the permission of ${login}: ${e.message}`);
+    }
     if (!TRUSTED.includes(level)) decision = { action: 'skip', reason: `sender ${login} has permission "${level}"` };
   }
   if (decision.reason) log(`skip: ${decision.reason}`);
@@ -160,8 +165,10 @@ function cmdFinish(phase, issue) {
   }
   if (plan.failureComment) github.comment(issue, plan.failureComment);
   if (result.splitWarning) log(`split ignored: ${result.splitWarning}`);
-  if (phase === 'requirements' && result.ok && result.split && process.env.AI_ALLOW_SPLIT === 'true' && !plan.state.splitDone) {
-    createSplit(issue, result.split);
+  // A pending split (state.splitParts) is always continued; a new one needs the switch.
+  if (phase === 'requirements' && result.ok && !plan.state.splitDone
+    && (splitPending(plan.state) || (result.split && process.env.AI_ALLOW_SPLIT === 'true'))) {
+    createSplit(issue, result.split ?? null);
   }
   if (plan.markReady) {
     try {
@@ -176,17 +183,25 @@ function cmdFinish(phase, issue) {
   github.swapLabels(issue, plan.removeLabel, plan.addLabel);
 }
 
-// Creates the further parts of a split as a chain of issues. Never fails the run: problems are only logged,
-// and a later run continues from the parts already created (state.splitCreated).
-function createSplit(issue, parts) {
+const splitPending = (state) => Array.isArray(state?.splitParts) && !state.splitDone;
+
+// Creates the further parts of a split as a chain of issues. Never fails the run: problems are logged and
+// commented. The parts are stored in the state first (splitParts), so a later run (requirements or approval)
+// continues exactly this list from the parts already created (splitCreated).
+function createSplit(issue, reported) {
+  const update = (change) => {
+    const body = issueBody(issue);
+    const state = { ...readState(body), ...change };
+    github.setIssueBody(issue, writeState(body, state));
+    return state;
+  };
+  let state = readState(issueBody(issue)) ?? {};
+  if (state.splitParts && reported && JSON.stringify(reported) !== JSON.stringify(state.splitParts)) {
+    log('a different split was reported, continuing the stored one');
+  }
+  const parts = state.splitParts ?? reported;
   try {
-    const update = (change) => {
-      const body = issueBody(issue);
-      const state = { ...readState(body), ...change };
-      github.setIssueBody(issue, writeState(body, state));
-      return state;
-    };
-    let state = readState(issueBody(issue)) ?? {};
+    if (!state.splitParts) state = update({ splitParts: parts });
     for (let step = nextSplitStep(parts, state); step; step = nextSplitStep(parts, state)) {
       const part = parts[step.index];
       const nr = github.createIssue(part.title, partBody(part, {
@@ -196,12 +211,17 @@ function createSplit(issue, parts) {
       state = update({ splitCreated: [...(state.splitCreated ?? []), nr] });
     }
     const created = state.splitCreated ?? [];
-    const { splitCreated, ...rest } = state;
-    const body = issueBody(issue);
-    github.setIssueBody(issue, withStatus(writeState(body, { ...rest, next: created.at(-1), splitDone: true }), issue, rest));
+    const { splitCreated, splitParts, ...rest } = state;
+    const final = { ...rest, next: created.at(-1), splitDone: true };
+    github.setIssueBody(issue, withStatus(writeState(issueBody(issue), final), issue, final));
     github.comment(issue, splitComment([...created].reverse()));
   } catch (e) {
     log(`could not create the split: ${e.message}`);
+    try {
+      github.comment(issue, splitFailedComment(state.splitCreated ?? [], parts));
+    } catch (e2) {
+      log(`could not comment on the incomplete split: ${e2.message}`);
+    }
   }
 }
 
@@ -274,7 +294,15 @@ function cmdChain(issue) {
     log('no next part, nothing to start');
     return;
   }
+  if (!github.prMerged(branchFor(issue))) {
+    log(`the PR of #${issue} was not merged, next part #${next} not started`);
+    return;
+  }
   const successor = github.getIssue(next);
+  if (successor.author !== github.currentUser()) {
+    log(`next part #${next} was not created by the workflow (author ${successor.author}), not started`);
+    return;
+  }
   if (successor.state !== 'OPEN') {
     log(`next part #${next} is ${successor.state}, not started`);
     return;
@@ -304,7 +332,11 @@ const commands = {
   tools: () => cmdTools(args[0]),
   finish: () => cmdFinish(args[0], Number(args[1])),
   resume: () => applyPlan(Number(args[0]), planResume),
-  approve: () => applyPlan(Number(args[0]), planApprove),
+  approve: () => {
+    const issue = Number(args[0]);
+    if (splitPending(readState(issueBody(issue)))) createSplit(issue, null);
+    applyPlan(issue, planApprove);
+  },
   revise: () => applyPlan(Number(args[0]), planRevise),
   chain: () => cmdChain(Number(args[0])),
 };

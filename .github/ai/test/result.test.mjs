@@ -111,3 +111,9 @@ test('split is ignored outside the requirements phase', () => {
   const r = parseResult(JSON.stringify({ status: 'done', summary: 's', split: [{ title: 'T', body: 'B' }] }), 'develop');
   assert.equal(r.split, undefined);
 });
+
+test('a split is only taken over together with status done', () => {
+  const r = parseResult(JSON.stringify({ status: 'needs_clarification', summary: 's', split: [{ title: 'T', body: 'B' }] }), 'requirements');
+  assert.equal(r.split, undefined);
+  assert.ok(r.splitWarning);
+});

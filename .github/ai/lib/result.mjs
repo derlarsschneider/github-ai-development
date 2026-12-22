@@ -29,7 +29,7 @@ export function parseResult(text, phase) {
   if (FOLLOW_UP_PHASES.includes(phase)) result = { ...result, ...fields };
   // An invalid split never fails the run: the requirements are still usable without it.
   if (phase === 'requirements' && data.split !== undefined) {
-    const split = parseSplit(data.split);
+    const split = data.status === 'done' ? parseSplit(data.split) : { warning: `split ignored with status ${data.status}` };
     result = split.parts ? { ...result, split: split.parts } : { ...result, splitWarning: split.warning };
   }
   return result;

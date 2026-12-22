@@ -13,7 +13,7 @@ In this project you split a large issue yourself. This replaces the split propos
 - You do not create issues yourself; do not create issues with gh either. The workflow creates them and starts each part when its predecessor is merged.
 - In the approval request, replace "Proposal: split" with a section "Split" (in the issue language) that lists the parts with their titles and scope.
 
-Below the threshold, report no split.`;
+Report a split only together with status \`done\`. Below the threshold, or if a person declined a split, leave the field \`split\` out.`;
 
 export const SPLIT_DONE_TEXT = 'This issue was already split. Do not split it again and do not propose a split.';
 
