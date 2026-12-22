@@ -158,3 +158,8 @@ test('an issue that was already split is not split again', () => {
 test('split text asks for the parts in the result file and forbids creating issues', () => {
   for (const word of ['"split"', '.ai-result.json', 'first part', 'do not create issues']) assert.ok(SPLIT_TEXT.includes(word), word);
 });
+
+test('split text marks the later parts as out of scope of this issue', () => {
+  assert.ok(SPLIT_TEXT.includes('Scope'));
+  assert.ok(SPLIT_TEXT.includes('not part of this issue'));
+});

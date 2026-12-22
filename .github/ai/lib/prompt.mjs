@@ -9,6 +9,7 @@ export const SPLIT_TEXT = `# Split of large issues
 In this project you split a large issue yourself. This replaces the split proposal of step 4 and step 5. Above the size threshold of step 4:
 
 - Cut the requirements and acceptance criteria in the AI block down to the first part. This issue becomes part 1.
+- In the **Scope** section of the AI block, list every further part by its title as not part of this issue, built in its own issue. The original issue text above keeps the full scope, so this is what tells the Developer, the Tester and the reviewers where this issue ends.
 - Report every further part, in the order they should be built, in \`.ai-result.json\` as \`"split": [{ "title": "...", "body": "..." }]\`. Write title and body in the issue language. The body holds the scope, the dependencies on earlier parts and a draft of the acceptance criteria.
 - You do not create issues yourself; do not create issues with gh either. The workflow creates them and starts each part when its predecessor is merged.
 - In the approval request, replace "Proposal: split" with a section "Split" (in the issue language) that lists the parts with their titles and scope.
