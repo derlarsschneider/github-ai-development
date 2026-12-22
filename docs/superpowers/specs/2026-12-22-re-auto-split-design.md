@@ -44,5 +44,5 @@ Genaue Formulierung des Prompt-Zusatzes, Namen der Hilfsfunktionen, ob `closed` 
 
 - Freigabe von Teil 1 per `/approve` bleibt; jeder spätere Teil durchläuft den normalen Zyklus mit eigener Freigabe.
 - Der Orchestrator legt die Issues an, nicht der Agent.
-- Neue Teile ohne Label bis zum Start; ein erneut zu großer Teil darf wieder splitten (Kette wird eingefügt).
+- Neue Teile starten automatisch nacheinander: Teil 2 nach dem Merge des Ursprungsissues, jeder weitere nach dem Merge seines Vorgängers. Bis dahin tragen sie kein Label. Ein erneut zu großer Teil darf wieder splitten (Kette wird eingefügt).
 - Basis ist `main`, nicht der offene Bug-Flow-Branch.
