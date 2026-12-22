@@ -122,3 +122,35 @@ test('an issue that was already split is not split again', () => {
   assert.deepEqual(r.created, []);
   assert.equal(readState(r.body(7)).next, 50);
 });
+
+const addedLabels = (r, n) => r.calls.filter((c) => c[1] === 'edit' && c[2] === String(n) && c.includes('--add-label')).map((c) => c[c.indexOf('--add-label') + 1]);
+
+test('chain starts the open successor', () => {
+  const r = run(['chain', '7'], { 7: { body: withState({ next: 8 }), state: 'CLOSED' }, 8: { body: 'part 2' } });
+  assert.deepEqual(addedLabels(r, 8), ['ai-development']);
+});
+
+test('chain finds the successor in the marker of an issue without AI block', () => {
+  const r = run(['chain', '7'], { 7: { body: 'x\n<!-- ai-split next=8 -->', state: 'CLOSED' }, 8: { body: 'part 2' } });
+  assert.deepEqual(addedLabels(r, 8), ['ai-development']);
+});
+
+test('chain leaves a closed successor alone', () => {
+  const r = run(['chain', '7'], { 7: { body: withState({ next: 8 }) }, 8: { body: 'part 2', state: 'CLOSED' } });
+  assert.deepEqual(addedLabels(r, 8), []);
+});
+
+test('chain does not label a successor that already runs', () => {
+  const r = run(['chain', '7'], { 7: { body: withState({ next: 8 }) }, 8: { body: 'part 2', labels: ['ai-development'] } });
+  assert.deepEqual(addedLabels(r, 8), []);
+});
+
+test('chain does nothing without a successor', () => {
+  const r = run(['chain', '7'], { 7: { body: withState({}) } });
+  assert.equal(r.calls.filter((c) => c.includes('--add-label')).length, 0);
+});
+
+test('init takes over the successor from the marker', () => {
+  const r = run(['init', '8'], { 8: { body: 'part 2\n<!-- ai-split next=9 -->' } });
+  assert.equal(readState(r.body(8)).next, 9);
+});

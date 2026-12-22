@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Entry point for the AI Development workflow.
-// Usage: node cli.mjs <route|init|prompt|tools|finish|resume|approve|revise> [phase] [issue]
+// Usage: node cli.mjs <route|init|prompt|tools|finish|resume|approve|revise|chain> [phase] [issue]
 // Project inputs come from the environment: AI_CHECKS, AI_TOOLS, AI_JOB_STATUS, AI_SETUP_ERROR, AI_ALLOW_SPLIT.
 import { readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -20,7 +20,7 @@ import {
   mergeFollowUps, readFollowUps, writeFollowUps, publishable, searchQuery, findDuplicate,
   issueDraft, duplicateComment, readCriteria, closingComment, PROPOSED_LABEL,
 } from './lib/follow-ups.mjs';
-import { nextSplitStep, partBody, splitComment } from './lib/split.mjs';
+import { nextSplitStep, partBody, splitComment, chainNext, readSplitMarker } from './lib/split.mjs';
 import * as github from './lib/github.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -88,7 +88,7 @@ function cmdInit(issue) {
     return;
   }
   github.ensureLabels(ALL_LABELS);
-  github.setIssueBody(issue, initAiBlock(body, branchFor(issue)));
+  github.setIssueBody(issue, initAiBlock(body, branchFor(issue), { next: readSplitMarker(body) }));
   github.addLabel(issue, labelFor('requirements'));
 }
 
@@ -266,6 +266,28 @@ function publishFollowUpsUnsafe(issue) {
   github.commentPr(pr, closingComment({ criteria: readCriteria(issueBody(issue)), items }));
 }
 
+// The issue was closed as completed: start the next part of its split, if there is one.
+function cmdChain(issue) {
+  const body = issueBody(issue);
+  const next = chainNext(readState(body), body);
+  if (!next) {
+    log('no next part, nothing to start');
+    return;
+  }
+  const successor = github.getIssue(next);
+  if (successor.state !== 'OPEN') {
+    log(`next part #${next} is ${successor.state}, not started`);
+    return;
+  }
+  if (successor.labels.includes(TRIGGER_LABEL)) {
+    log(`next part #${next} already has ${TRIGGER_LABEL}`);
+    return;
+  }
+  github.ensureLabels([TRIGGER_LABEL]);
+  github.addLabel(next, TRIGGER_LABEL);
+  log(`next part #${next} started`);
+}
+
 // Applies a label change that needs no agent run (resume, approve, revise).
 function applyPlan(issue, planner) {
   const body = issueBody(issue);
@@ -284,6 +306,7 @@ const commands = {
   resume: () => applyPlan(Number(args[0]), planResume),
   approve: () => applyPlan(Number(args[0]), planApprove),
   revise: () => applyPlan(Number(args[0]), planRevise),
+  chain: () => cmdChain(Number(args[0])),
 };
 
 if (!commands[command]) {

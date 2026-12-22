@@ -79,3 +79,7 @@ test('run passes allow_split (off by default) to prompt and finish', () => {
   assert.match(y, /allow_split:\n(\s+\w+:.*\n)*?\s+default: 'false'/);
   assert.equal(y.split('AI_ALLOW_SPLIT: ${{ inputs.allow_split }}').length - 1, 2);
 });
+
+test('route handles the chain without an agent', () => {
+  assert.ok(read('route/action.yml').includes('"resume","approve","revise","chain"'));
+});

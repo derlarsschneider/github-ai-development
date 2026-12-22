@@ -21,10 +21,11 @@ export function repairAiBlock(body) {
   return `${text.trimEnd()}\n${END}\n`;
 }
 
-export function initAiBlock(body, branch) {
+// `next`: the successor of a split part, taken over from the marker in the description.
+export function initAiBlock(body, branch, { next } = {}) {
   const text = body ?? '';
   if (hasAiBlock(text)) return text;
-  const state = { phase: 'requirements', iteration: 0, resume: null };
+  const state = { phase: 'requirements', iteration: 0, resume: null, ...(next ? { next } : {}) };
   const block = [
     START,
     renderStatus({ state, branch, pr: null }),
