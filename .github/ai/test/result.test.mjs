@@ -93,3 +93,21 @@ test('finishResult parses the result file after a normal agent run', () => {
   const r = finishResult({ phase: 'develop', jobStatus: 'success', setupError: '', resultText: '{"status":"done","summary":"x"}' });
   assert.deepEqual(r, { ok: true, status: 'done', summary: 'x' });
 });
+
+test('requirements result keeps a valid split', () => {
+  const r = parseResult(JSON.stringify({ status: 'done', summary: 's', split: [{ title: 'T', body: 'B' }] }), 'requirements');
+  assert.deepEqual(r.split, [{ title: 'T', body: 'B' }]);
+  assert.equal(r.splitWarning, undefined);
+});
+
+test('an invalid split is dropped with a warning, the run stays ok', () => {
+  const r = parseResult(JSON.stringify({ status: 'done', summary: 's', split: [] }), 'requirements');
+  assert.equal(r.ok, true);
+  assert.equal(r.split, undefined);
+  assert.ok(r.splitWarning);
+});
+
+test('split is ignored outside the requirements phase', () => {
+  const r = parseResult(JSON.stringify({ status: 'done', summary: 's', split: [{ title: 'T', body: 'B' }] }), 'develop');
+  assert.equal(r.split, undefined);
+});
