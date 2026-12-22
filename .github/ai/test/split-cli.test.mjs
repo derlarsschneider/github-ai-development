@@ -66,10 +66,10 @@ function run(args, issues, { result, env = {}, counter, merged = ['ai/issue-7'],
   }
   if (counter) writeFileSync(join(dir, 'counter'), String(counter));
   writeFileSync(join(dir, 'merged.json'), JSON.stringify(merged));
-  if (event) {
-    writeFileSync(join(dir, 'event.json'), JSON.stringify(event.payload));
-    env = { ...env, GITHUB_EVENT_PATH: join(dir, 'event.json'), GITHUB_EVENT_NAME: event.name };
-  }
+  // finish and prompt read the bug label from the event, so there is always one.
+  const { name, payload } = event ?? { name: 'issues', payload: { action: 'labeled', issue: { number: 7, labels: [] } } };
+  writeFileSync(join(dir, 'event.json'), JSON.stringify(payload));
+  env = { GITHUB_EVENT_PATH: join(dir, 'event.json'), GITHUB_EVENT_NAME: name, ...env };
   writeFileSync(join(dir, 'gh'), FAKE_GH, { mode: 0o755 });
   if (result) writeFileSync(join(dir, '.ai-result.json'), JSON.stringify(result));
   try {

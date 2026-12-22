@@ -164,6 +164,8 @@ Bevor Code entsteht, gibt ein Mensch die Anforderungen frei. Meldet der Requirem
 
 Damit die Freigabe eine echte Prüfung ist, hebt der Requirements Engineer in seiner Anfrage die 1 bis 3 riskantesten Annahmen oder Regeln unter „Bitte besonders prüfen“ hervor. Für Regeln mit Berechnung (z. B. Konflikte, Rundung, Zeiträume) rechnet er ein Beispiel mit konkreten Werten durch. Außerdem schätzt er den Umfang: Hat ein Issue mehr als 10 Akzeptanzkriterien oder neue Logik in mehr als 2 Schichten, schlägt er eine Aufteilung mit Reihenfolge und Abhängigkeiten vor, inklusive Titel und Text für die weiteren Issues. Die Person entscheidet und legt die Issues selbst an; auf Wunsch reduziert der Requirements Engineer die Anforderungen auf den ersten Teil.
 
+Einzige Ausnahme: [Bugs](#bugs) mit `skip_bug_approval`.
+
 **Automatischer Split (optional):** Mit `allow_split: 'true'` an der Action `run` fragt der Requirements Engineer nicht, sondern splittet selbst: Er kürzt das Issue auf Teil 1 und meldet die weiteren Teile in `.ai-result.json` (`split`). Der Workflow legt sie als Issues an, jedes mit einem Verweis auf seinen Nachfolger, und kommentiert die Reihenfolge. Wird ein Teil als erledigt geschlossen (also nach dem Merge seines PRs), setzt der Workflow `ai-development` am nächsten Teil; die Teile laufen so nacheinander. Ein als „not planned“ geschlossenes Issue startet nichts, ebenso eines, dessen PR nicht gemerged wurde; gestartet werden nur Teile, die der Workflow selbst angelegt hat. Der Merge muss von einer Person oder mit dem PAT kommen: Mit dem `GITHUB_TOKEN` startet GitHub keinen Workflow für `issues.closed`. Scheitert das Anlegen mittendrin, meldet der Workflow das im Issue und legt die fehlenden Teile bei der Freigabe oder dem nächsten Lauf des Requirements Engineers an. Die Freigabe per `/approve` gilt weiter für jeden Teil. Ein schon gesplittetes Issue wird nicht erneut gesplittet, ein zu großer Teil darf es; seine neuen Teile werden in die Kette eingefügt. Dafür muss der Workflow auch auf `issues.closed` reagieren (`types: [labeled, closed]`, siehe Vorlage).
 
 Der Befehl `/approve` ist bewusst sprachunabhängig und eindeutig, damit kein Agent interpretieren muss, ob „passt so, aber …“ eine Freigabe ist. Die Freigabe ist standardmäßig aktiv und lässt sich pro Repository abschalten (`approval: false`, siehe [Konfiguration](#rollen-und-ablauf-konfigurieren)).
@@ -179,6 +181,21 @@ Der Tester soll finden, was der Entwickler übersehen hat, und nicht nur dessen 
 - **Nachweis, dass die Tests rot werden können:** Nachdem seine Tests gepusht sind, macht er bei neuem Verhalten für ein bis drei Kriterien die entscheidende Codezeile vorübergehend kaputt. Bleibt der zugehörige Test grün, gilt das Kriterium als nicht abgedeckt. Bei geändertem Verhalten führt er zusätzlich die Gegenprobe aus: Er setzt die Produktionsdateien mit `git restore` auf den Stand zurück, von dem der Branch abgezweigt ist, und markiert neue Tests, die dort ebenfalls grün sind. Danach stellt er den Branch wieder her. Bricht der Lauf mittendrin ab, erkennt der Workflow das an der Datei `.ai-baseline` und sichert den veränderten Stand nicht als `wip:`-Commit.
 - Ein nicht oder nur teilweise erfülltes Akzeptanzkriterium ergibt immer `tests_failed`, auch wenn kein Test rot ist. Dasselbe gilt, wenn ein Ablauf Daten verliert, verfälscht oder preisgibt oder etwas nicht mehr funktioniert, das vorher ging.
 - Der Testbericht enthält den Abschnitt „Was ich zu brechen versucht habe“ mit einer Tabelle der Abläufe und einer Zeile je Produktivdatei.
+
+### Bugs
+
+Trägt ein Issue neben `ai-development` das Label `bug`, gilt ein eigener Ablauf:
+
+| Rolle | Besonderheit |
+|---|---|
+| **Requirements Engineer** | Prüft statt der vier Mindestkriterien: Reproduktion, erwartetes Verhalten, tatsächliches Verhalten, Version/Umgebung. Fehlt etwas, fragt er mit Vorschlägen nach. Das Kriterium „Regressionstest vorhanden, der ohne Fix fehlschlägt“ ist immer dabei. |
+| **Entwickler** | Schreibt zuerst den Regressionstest, committet ihn separat (`test: reproduce …`) und behebt dann den Fehler. Lässt sich der Fehler nicht reproduzieren oder nicht automatisiert testen, fragt er nach. |
+| **Tester** | Weist nach, dass der Regressionstest ohne Fix wegen des gemeldeten Fehlers fehlschlägt und mit Fix grün ist. Die Gegenprobe ist Pflicht, ein Kompilierfehler zählt nicht. Ohne Nachweis: `tests_failed`, außer ein Mensch hat entschieden, dass kein automatisierter Test nötig ist. |
+
+- **`bug` vor oder zusammen mit `ai-development` setzen.** Das Label wird bei jedem Lauf aus dem auslösenden Event gelesen. Nachträglich gesetzt, gilt es erst ab dem nächsten Lauf.
+- **Produktionsfehler ebenfalls als Issue erfassen**, auch kleine. Ein Hand-PR läuft an Test und Review vorbei und taucht in keiner Statistik auf.
+- Die Vorlage `templates/ISSUE_TEMPLATE/bug.yml` fragt alle Angaben ab. Sie setzt nur `bug`; die KI startet erst, wenn ein Mensch `ai-development` setzt.
+- **Ohne Freigabe (optional):** Mit `skip_bug_approval: 'true'` an der Action `run` startet die Implementierung direkt, wenn der Requirements Engineer eine vollständige Reproduktion meldet, nichts annehmen musste und keinen Split vorschlägt. Nach Feedback zu den Anforderungen ist die Freigabe immer nötig. Standard ist `'false'`. Nur für Repositories geeignet, in denen vertrauenswürdige Personen die Issues schreiben: Die Vorlage setzt `bug` auch für Fremde, und dann ist `ai-development` die einzige menschliche Prüfung vor der Implementierung.
 
 ### Rücksprünge
 
@@ -381,6 +398,7 @@ jobs:
 - `run` startet den Agenten der aktuellen Phase und wertet sein Ergebnis aus. Ist ein Setup-Schritt des Projekts fehlgeschlagen (`job_status` ist nicht `success`), startet kein Agent, und das Issue bekommt `ai:failed`. Bricht der Agent ohne gültiges Ergebnis ab (z. B. am Turn-Limit), sichert `run` seine unfertigen Änderungen als `wip:`-Commit auf dem Issue-Branch, damit ein neuer Versuch dort weitermacht, und der Workflow-Lauf wird rot. Der Fortschritt des Agenten (Texte und Tool-Aufrufe) erscheint live im Log; der komplette Verlauf liegt als `claude-stream.jsonl` im Artifact.
 - `checks`: die Prüfbefehle des Projekts, einer pro Zeile, als einfache Befehle ohne `&&` oder Pipes. Developer, Tester, Reviewer und Security Reviewer führen sie aus, sie stehen in deren Prompt.
 - `tools`: zusätzliche Werkzeuge für Developer und Tester in Claude-Code-Syntax. Reviewer und Security Reviewer bekommen nur die `checks`-Befehle.
+- `skip_bug_approval`: `'true'` lässt bei reproduzierbaren Bugs die Freigabe entfallen (Standard `'false'`, siehe [Bugs](#bugs)).
 - `allow_split` (Standard `'false'`): mit `'true'` splittet der Requirements Engineer zu große Issues selbst in eine Kette von Issues (siehe [Freigabe der Anforderungen](#freigabe-der-anforderungen)).
 - Die Setup-Schritte müssen alles starten, was die `checks` brauchen (z. B. eine lokale Datenbank), und zwar für alle Rollen. Reviewer und Security Reviewer können Dienste nicht selbst starten. Fehlt etwas, melden sie `blocked` (siehe [Review: Testbericht und blockierte Checks](#review-testbericht-und-blockierte-checks)).
 - Projektkonventionen (Sprache, Framework, wie ein fehlendes Projektgerüst angelegt wird, wie lokale Dienste gestartet werden) gehören in die `CLAUDE.md` des Projekts. Claude Code liest sie automatisch.
@@ -427,7 +445,7 @@ Der GitHub-only-Ansatz kommt ohne eigene Infrastruktur aus. Werden später Funkt
 🚧 Prototyp. Die Actions laufen im Projekt TeamWorkTime. Der Prototyp weicht in einigen Punkten vom Zielbild oben ab:
 
 - Statt einer GitHub App nutzt er einen fine-grained PAT (`AI_PAT`).
-- Die Freigabe der Anforderungen ist immer aktiv, eine Konfigurationsdatei `.github/ai-development.yml` gibt es noch nicht.
+- Die Freigabe der Anforderungen ist immer aktiv (Ausnahme: [Bugs](#bugs) mit `skip_bug_approval`), eine Konfigurationsdatei `.github/ai-development.yml` gibt es noch nicht.
 
 ## Aufbau dieses Repositorys
 
@@ -440,6 +458,7 @@ run/action.yml                           # Action: Agentenlauf und Auswertung
 .github/ai/test/                         # Tests: node --test '.github/ai/test/**/*.test.mjs'
 .github/ai-roles/                        # Rollen-Prompts
 templates/workflows/ai-development.yml   # Vorlage für die Workflow-Datei des Projekts
+templates/ISSUE_TEMPLATE/bug.yml         # Vorlage für Bug-Issues
 docs/                                    # Pläne und Notizen
 ```
 
@@ -452,6 +471,7 @@ Die Actions bringen Orchestrierung und Rollen-Prompts aus diesem Repository mit,
 3. Die Secrets anlegen (siehe Voraussetzungen). Der PAT braucht nur Rechte auf das eigene Projekt.
 4. Projektkonventionen in einer `CLAUDE.md` im Projekt festhalten.
 5. Das Label `ai-development` anlegen.
+6. Optional: `templates/ISSUE_TEMPLATE/bug.yml` nach `.github/ISSUE_TEMPLATE/` kopieren (siehe [Bugs](#bugs)).
 
 Projekte nutzen `@v1`. Der Tag zeigt immer auf das neueste Release `v1.x.y`, eine Änderung auf `main` wirkt also nicht sofort auf alle Projekte. Zum Testen einer Änderung kann ein Projekt vorübergehend einen Branch angeben, z. B. `@main`.
 

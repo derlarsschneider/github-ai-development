@@ -10,8 +10,9 @@ const wipNote = (wip) => (wip
 
 const failure = (message, wip) => `${AGENT_MARKER}\n⚠️ **AI Development stopped:** ${message}${wipNote(wip)}\n\nFix the cause and set the label of the phase to retry.`;
 
+// `skipApproval`: the project lets bugs with a complete reproduction start without approval.
 // `wip` ({ branch, sha }) is set when the workflow saved the changes of an interrupted run.
-export function planFinish(state, phase, result, { wip = null } = {}) {
+export function planFinish(state, phase, result, { wip = null, skipApproval = false } = {}) {
   const current = { ...DEFAULT_STATE, ...state };
   const removeLabel = labelFor(phase);
   const fail = (message) => ({
@@ -24,7 +25,9 @@ export function planFinish(state, phase, result, { wip = null } = {}) {
 
   if (!result.ok) return fail(`phase "${phase}" did not report a valid result. ${result.error}`);
 
-  const next = transition(phase, result.status);
+  // A split (reported now or still pending) always needs a person to see the cut.
+  const split = Boolean(result.split) || Array.isArray(current.splitParts);
+  const next = transition(phase, result.status, skipApproval && result.reproductionComplete && !current.revised && !split ? { approval: false } : {});
   let iteration = current.iteration;
   if (next === 'develop' && phase !== 'develop' && phase !== 'requirements') {
     iteration += 1;
@@ -64,10 +67,11 @@ export function planApprove(state) {
 }
 
 // A person gave feedback on the requirements: let the Requirements Engineer work it in.
+// `revised` is kept in the state: from now on the approval is never skipped.
 export function planRevise(state) {
   const current = { ...DEFAULT_STATE, ...state };
   return {
-    state: { ...current, phase: 'requirements', resume: null },
+    state: { ...current, phase: 'requirements', resume: null, revised: true },
     removeLabel: labelFor('awaiting-approval'),
     addLabel: labelFor('requirements'),
   };

@@ -26,6 +26,8 @@ export function parseResult(text, phase) {
   const fields = parseFollowUpFields(data, phase);
   if (fields.error) return { ok: false, error: fields.error };
   let result = { ok: true, status: data.status, summary: data.summary };
+  // Only a real true counts: it can skip the approval by a person.
+  if (phase === 'requirements' && data.reproductionComplete === true) result.reproductionComplete = true;
   if (FOLLOW_UP_PHASES.includes(phase)) result = { ...result, ...fields };
   // An invalid split never fails the run: the requirements are still usable without it.
   if (phase === 'requirements' && data.split !== undefined) {

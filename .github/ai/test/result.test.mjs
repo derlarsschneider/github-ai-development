@@ -117,3 +117,10 @@ test('a split is only taken over together with status done', () => {
   assert.equal(r.split, undefined);
   assert.ok(r.splitWarning);
 });
+
+test('reproductionComplete is kept only for the requirements phase and only as a real true', () => {
+  const parse = (value, phase = 'requirements') => parseResult(JSON.stringify({ status: 'done', summary: 'x', reproductionComplete: value }), phase);
+  assert.equal(parse(true).reproductionComplete, true);
+  for (const value of ['true', 1, false]) assert.ok(!('reproductionComplete' in parse(value)), String(value));
+  assert.ok(!('reproductionComplete' in parse(true, 'develop')));
+});

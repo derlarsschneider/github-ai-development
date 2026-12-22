@@ -92,3 +92,16 @@ test('template listens to closed issues for the split chain and documents allow_
   assert.ok(chain !== -1, 'run name for the chain');
   assert.ok(chain < y.indexOf("github.event.label.name == 'ai-development'"), 'before the label cases');
 });
+
+test('run can skip the approval of bugs, off by default, for prompt and finish', () => {
+  const y = read('run/action.yml');
+  assert.match(y, /skip_bug_approval:\n(?:.*\n){2}    default: 'false'/);
+  assert.equal(y.split('AI_SKIP_BUG_APPROVAL: ${{ inputs.skip_bug_approval }}').length - 1, 2);
+});
+
+test('bug issue template asks for the bug criteria and never starts the AI itself', () => {
+  const y = read('templates/ISSUE_TEMPLATE/bug.yml');
+  assert.match(y, /^labels: \[bug\]$/m);
+  for (const id of ['reproduction', 'expected', 'actual', 'environment']) assert.match(y, new RegExp(`id: ${id}\\n`), id);
+  assert.equal(y.match(/required: true/g).length, 4);
+});
