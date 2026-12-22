@@ -73,3 +73,9 @@ test('run fails visibly when the agent ran but reported no valid result', () => 
   assert.match(y, /- name: Finish\n\s+id: finish\n/);
   assert.match(y, /if: always\(\) && steps\.ready\.outputs\.agent == 'true' && steps\.finish\.outputs\.ok != 'true'/);
 });
+
+test('run passes allow_split (off by default) to prompt and finish', () => {
+  const y = read('run/action.yml');
+  assert.match(y, /allow_split:\n(\s+\w+:.*\n)*?\s+default: 'false'/);
+  assert.equal(y.split('AI_ALLOW_SPLIT: ${{ inputs.allow_split }}').length - 1, 2);
+});

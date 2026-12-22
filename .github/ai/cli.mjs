@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Entry point for the AI Development workflow.
 // Usage: node cli.mjs <route|init|prompt|tools|finish|resume|approve|revise> [phase] [issue]
-// Project inputs come from the environment: AI_CHECKS, AI_TOOLS, AI_JOB_STATUS, AI_SETUP_ERROR.
+// Project inputs come from the environment: AI_CHECKS, AI_TOOLS, AI_JOB_STATUS, AI_SETUP_ERROR, AI_ALLOW_SPLIT.
 import { readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,6 +99,8 @@ function cmdPrompt(phase, issue) {
     branch: branchFor(issue),
     iteration: state?.iteration ?? 0,
     checks: parseChecks(process.env.AI_CHECKS),
+    allowSplit: process.env.AI_ALLOW_SPLIT === 'true',
+    splitDone: state?.splitDone === true,
   }, ROLES_DIR);
   const file = join(process.env.RUNNER_TEMP ?? '.', 'prompt.md');
   writeFileSync(file, prompt);

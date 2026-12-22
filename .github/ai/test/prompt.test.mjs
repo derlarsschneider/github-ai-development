@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { buildPrompt } from '../lib/prompt.mjs';
+import { buildPrompt, SPLIT_TEXT, SPLIT_DONE_TEXT } from '../lib/prompt.mjs';
 
 const rolesDir = fileURLToPath(new URL('../../ai-roles/', import.meta.url));
 const ctx = { repo: 'me/sandbox', issue: 42, branch: 'ai/issue-42', iteration: 2, checks: ['flutter analyze', 'supabase test db'] };
@@ -139,4 +139,22 @@ test('requirements engineer estimates size and highlights risky assumptions', ()
   for (const text of ['more than 10 acceptance criteria', 'more than 2 layers', 'Proposal: split', 'Please check especially', 'worked example', 'never create issues', 'already declined a split', 'not in the AI block', 'needs_clarification` with your corrected rule']) {
     assert.ok(p.includes(text), text);
   }
+});
+
+test('requirements prompt tells the engineer to split only when allow_split is on and the issue was not split yet', () => {
+  assert.ok(buildPrompt('requirements', { ...ctx, allowSplit: true, splitDone: false }, rolesDir).includes(SPLIT_TEXT));
+  assert.ok(!buildPrompt('requirements', { ...ctx, allowSplit: false }, rolesDir).includes(SPLIT_TEXT));
+  assert.ok(!buildPrompt('requirements', ctx, rolesDir).includes(SPLIT_TEXT));
+  assert.ok(!buildPrompt('develop', { ...ctx, allowSplit: true }, rolesDir).includes(SPLIT_TEXT));
+});
+
+test('an issue that was already split is not split again', () => {
+  const p = buildPrompt('requirements', { ...ctx, allowSplit: true, splitDone: true }, rolesDir);
+  assert.ok(!p.includes(SPLIT_TEXT));
+  assert.ok(p.includes(SPLIT_DONE_TEXT));
+  assert.match(SPLIT_DONE_TEXT, /Do not split it again/);
+});
+
+test('split text asks for the parts in the result file and forbids creating issues', () => {
+  for (const word of ['"split"', '.ai-result.json', 'first part', 'do not create issues']) assert.ok(SPLIT_TEXT.includes(word), word);
 });
