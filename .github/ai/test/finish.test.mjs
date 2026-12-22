@@ -117,6 +117,13 @@ test('failure comment says where the unfinished work was saved', () => {
   assert.doesNotMatch(planFinish(st('develop'), 'develop', failed).failureComment, /saved on branch/);
 });
 
+test('finish keeps other state fields such as the split successor', () => {
+  const p = planFinish({ ...st('requirements'), next: 51, splitDone: true }, 'requirements', ok('done'));
+  assert.equal(p.state.next, 51);
+  assert.equal(p.state.splitDone, true);
+  assert.equal(p.state.phase, 'awaiting-approval');
+});
+
 test('approval is skipped only if allowed and the reproduction is complete', () => {
   const next = (result, skipApproval) => planFinish(null, 'requirements', { ok: true, status: 'done', ...result }, { skipApproval }).addLabel;
   assert.equal(next({ reproductionComplete: true }, true), 'ai:develop');
@@ -138,4 +145,11 @@ test('after feedback by a person the approval is never skipped, also after a que
     const plan = planFinish(state, 'requirements', { ok: true, status: 'done', reproductionComplete: true }, opts);
     assert.equal(plan.addLabel, 'ai:awaiting-approval');
   }
+});
+
+test('a split never skips the approval, also for a bug with a complete reproduction', () => {
+  const done = { ok: true, status: 'done', reproductionComplete: true };
+  const split = [{ title: 'T', body: 'B' }];
+  assert.equal(planFinish(null, 'requirements', { ...done, split }, { skipApproval: true }).addLabel, 'ai:awaiting-approval');
+  assert.equal(planFinish({ splitParts: split }, 'requirements', done, { skipApproval: true }).addLabel, 'ai:awaiting-approval');
 });

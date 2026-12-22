@@ -94,6 +94,30 @@ test('finishResult parses the result file after a normal agent run', () => {
   assert.deepEqual(r, { ok: true, status: 'done', summary: 'x' });
 });
 
+test('requirements result keeps a valid split', () => {
+  const r = parseResult(JSON.stringify({ status: 'done', summary: 's', split: [{ title: 'T', body: 'B' }] }), 'requirements');
+  assert.deepEqual(r.split, [{ title: 'T', body: 'B' }]);
+  assert.equal(r.splitWarning, undefined);
+});
+
+test('an invalid split is dropped with a warning, the run stays ok', () => {
+  const r = parseResult(JSON.stringify({ status: 'done', summary: 's', split: [] }), 'requirements');
+  assert.equal(r.ok, true);
+  assert.equal(r.split, undefined);
+  assert.ok(r.splitWarning);
+});
+
+test('split is ignored outside the requirements phase', () => {
+  const r = parseResult(JSON.stringify({ status: 'done', summary: 's', split: [{ title: 'T', body: 'B' }] }), 'develop');
+  assert.equal(r.split, undefined);
+});
+
+test('a split is only taken over together with status done', () => {
+  const r = parseResult(JSON.stringify({ status: 'needs_clarification', summary: 's', split: [{ title: 'T', body: 'B' }] }), 'requirements');
+  assert.equal(r.split, undefined);
+  assert.ok(r.splitWarning);
+});
+
 test('reproductionComplete is kept only for the requirements phase and only as a real true', () => {
   const parse = (value, phase = 'requirements') => parseResult(JSON.stringify({ status: 'done', summary: 'x', reproductionComplete: value }), phase);
   assert.equal(parse(true).reproductionComplete, true);

@@ -5,6 +5,7 @@ name: AI Development
 run-name: >-
   ${{ format('#{0} {1} · {2}', github.event.issue.number,
   github.event_name == 'issue_comment' && 'Comment' ||
+  github.event.action == 'closed' && 'Chain' ||
   github.event.label.name == 'ai-development' && 'Init' ||
   github.event.label.name == 'ai:requirements' && 'Requirements Engineer' ||
   github.event.label.name == 'ai:develop' && 'Developer' ||
@@ -16,7 +17,8 @@ run-name: >-
 
 on:
   issues:
-    types: [labeled]
+    # closed: starts the next part of a split issue (allow_split) when its predecessor is merged.
+    types: [labeled, closed]
   issue_comment:
     types: [created]
 
@@ -65,3 +67,5 @@ jobs:
           # skip_bug_approval: 'true'
           # Extra tools for Developer and Tester (Claude Code syntax). The reviewers never get them.
           tools: Bash(flutter:*),Bash(dart:*)
+          # Let the Requirements Engineer split large issues into a chain of issues (needs issues.types closed).
+          # allow_split: 'true'

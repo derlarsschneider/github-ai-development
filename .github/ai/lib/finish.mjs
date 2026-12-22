@@ -25,7 +25,9 @@ export function planFinish(state, phase, result, { wip = null, skipApproval = fa
 
   if (!result.ok) return fail(`phase "${phase}" did not report a valid result. ${result.error}`);
 
-  const next = transition(phase, result.status, skipApproval && result.reproductionComplete && !current.revised ? { approval: false } : {});
+  // A split (reported now or still pending) always needs a person to see the cut.
+  const split = Boolean(result.split) || Array.isArray(current.splitParts);
+  const next = transition(phase, result.status, skipApproval && result.reproductionComplete && !current.revised && !split ? { approval: false } : {});
   let iteration = current.iteration;
   if (next === 'develop' && phase !== 'develop' && phase !== 'requirements') {
     iteration += 1;
@@ -35,6 +37,7 @@ export function planFinish(state, phase, result, { wip = null, skipApproval = fa
   }
 
   return {
+    // Keep the other fields (e.g. the split successor `next`), so the chain survives every phase.
     state: { ...current, phase: next, iteration, resume: next === 'needs-human' ? phase : null },
     removeLabel,
     addLabel: labelFor(next),

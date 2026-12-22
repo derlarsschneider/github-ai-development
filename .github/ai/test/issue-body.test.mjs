@@ -72,3 +72,8 @@ test('repairAiBlock ignores an end marker quoted above the block', () => {
   const damaged = initAiBlock(original, 'ai/issue-7').replace(original, quoted).replace(/\n<!-- ai-development:end -->$/, '');
   assert.ok(repairAiBlock(damaged).endsWith('\n<!-- ai-development:end -->\n'));
 });
+
+test('initAiBlock takes over the split successor into the state', () => {
+  assert.equal(readState(initAiBlock('T\n<!-- ai-split next=5 -->', 'b', { next: 5 })).next, 5);
+  assert.equal('next' in readState(initAiBlock('T', 'b')), false);
+});

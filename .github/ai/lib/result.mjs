@@ -1,6 +1,7 @@
 // Validates the .ai-result.json an agent writes at the end of its run.
 import { ROLES } from './model.mjs';
 import { parseFollowUpFields, FOLLOW_UP_PHASES } from './follow-ups.mjs';
+import { parseSplit } from './split.mjs';
 
 export function parseResult(text, phase) {
   if (text == null) return { ok: false, error: 'Result file .ai-result.json is missing' };
@@ -24,10 +25,16 @@ export function parseResult(text, phase) {
   }
   const fields = parseFollowUpFields(data, phase);
   if (fields.error) return { ok: false, error: fields.error };
-  const result = { ok: true, status: data.status, summary: data.summary };
+  let result = { ok: true, status: data.status, summary: data.summary };
   // Only a real true counts: it can skip the approval by a person.
   if (phase === 'requirements' && data.reproductionComplete === true) result.reproductionComplete = true;
-  return FOLLOW_UP_PHASES.includes(phase) ? { ...result, ...fields } : result;
+  if (FOLLOW_UP_PHASES.includes(phase)) result = { ...result, ...fields };
+  // An invalid split never fails the run: the requirements are still usable without it.
+  if (phase === 'requirements' && data.split !== undefined) {
+    const split = data.status === 'done' ? parseSplit(data.split) : { warning: `split ignored with status ${data.status}` };
+    result = split.parts ? { ...result, split: split.parts } : { ...result, splitWarning: split.warning };
+  }
+  return result;
 }
 
 // Used when a setup step of the project failed before the agent could start.

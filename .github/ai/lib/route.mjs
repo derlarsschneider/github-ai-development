@@ -22,6 +22,12 @@ const skip = (reason) => ({ action: 'skip', reason });
 
 export function route(eventName, payload) {
   if (eventName === 'issues') {
+    // Merging the PR closes the issue as completed: then the next part of a split may start.
+    if (payload.action === 'closed') {
+      if (payload.issue?.pull_request) return skip('closed pull request');
+      if (payload.issue?.state_reason !== 'completed') return skip(`issue closed as ${payload.issue?.state_reason ?? 'unknown'}`);
+      return { action: 'chain' };
+    }
     if (payload.action !== 'labeled') return skip(`issues.${payload.action} is not handled`);
     const label = payload.label?.name ?? '';
     if (label === TRIGGER_LABEL) return { action: 'init' };

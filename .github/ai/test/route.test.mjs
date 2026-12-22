@@ -78,6 +78,21 @@ test('unknown events are skipped', () => {
   assert.equal(route('push', {}).action, 'skip');
 });
 
+const closed = (stateReason, extra = {}) => ({ action: 'closed', issue: { number: 7, labels: [], state_reason: stateReason, ...extra } });
+
+test('an issue closed as completed starts the chain', () => {
+  assert.deepEqual(route('issues', closed('completed')), { action: 'chain' });
+});
+
+test('an issue closed as not planned does not start the chain', () => {
+  assert.equal(route('issues', closed('not_planned')).action, 'skip');
+  assert.equal(route('issues', closed(null)).action, 'skip');
+});
+
+test('a closed pull request does not start the chain', () => {
+  assert.equal(route('issues', closed('completed', { pull_request: {} })).action, 'skip');
+});
+
 test('bug flow is read from the labels of the event', () => {
   assert.equal(isBug({ issue: { labels: [{ name: 'ai:develop' }, { name: 'bug' }] } }), true);
   assert.equal(isBug({ issue: { labels: [{ name: 'debug' }] } }), false);

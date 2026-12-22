@@ -166,6 +166,8 @@ Damit die Freigabe eine echte Prüfung ist, hebt der Requirements Engineer in se
 
 Einzige Ausnahme: [Bugs](#bugs) mit `skip_bug_approval`.
 
+**Automatischer Split (optional):** Mit `allow_split: 'true'` an der Action `run` fragt der Requirements Engineer nicht, sondern splittet selbst: Er kürzt das Issue auf Teil 1 und meldet die weiteren Teile in `.ai-result.json` (`split`). Der Workflow legt sie als Issues an, jedes mit einem Verweis auf seinen Nachfolger, und kommentiert die Reihenfolge. Wird ein Teil als erledigt geschlossen (also nach dem Merge seines PRs), setzt der Workflow `ai-development` am nächsten Teil; die Teile laufen so nacheinander. Ein als „not planned“ geschlossenes Issue startet nichts, ebenso eines, dessen PR nicht gemerged wurde; gestartet werden nur Teile, die der Workflow selbst angelegt hat. Der Merge muss von einer Person oder mit dem PAT kommen: Mit dem `GITHUB_TOKEN` startet GitHub keinen Workflow für `issues.closed`. Scheitert das Anlegen mittendrin, meldet der Workflow das im Issue und legt die fehlenden Teile bei der Freigabe oder dem nächsten Lauf des Requirements Engineers an. Die Freigabe per `/approve` gilt weiter für jeden Teil. Ein schon gesplittetes Issue wird nicht erneut gesplittet, ein zu großer Teil darf es; seine neuen Teile werden in die Kette eingefügt. Dafür muss der Workflow auch auf `issues.closed` reagieren (`types: [labeled, closed]`, siehe Vorlage).
+
 Der Befehl `/approve` ist bewusst sprachunabhängig und eindeutig, damit kein Agent interpretieren muss, ob „passt so, aber …“ eine Freigabe ist. Die Freigabe ist standardmäßig aktiv und lässt sich pro Repository abschalten (`approval: false`, siehe [Konfiguration](#rollen-und-ablauf-konfigurieren)).
 
 ### Test: Abläufe, Angriffe und Nachweis
@@ -392,11 +394,12 @@ jobs:
           tools: Bash(npm:*),Bash(node:*)
 ```
 
-- `route` entscheidet, was ein Ereignis bedeutet. Alles ohne Agent (Init, Freigabe, Antworten) erledigt es selbst. Soll ein Agent laufen, checkt es den Issue-Branch aus und setzt `run` auf `true`.
+- `route` entscheidet, was ein Ereignis bedeutet. Alles ohne Agent (Init, Freigabe, Antworten, Start des nächsten Split-Teils) erledigt es selbst. Soll ein Agent laufen, checkt es den Issue-Branch aus und setzt `run` auf `true`.
 - `run` startet den Agenten der aktuellen Phase und wertet sein Ergebnis aus. Ist ein Setup-Schritt des Projekts fehlgeschlagen (`job_status` ist nicht `success`), startet kein Agent, und das Issue bekommt `ai:failed`. Bricht der Agent ohne gültiges Ergebnis ab (z. B. am Turn-Limit), sichert `run` seine unfertigen Änderungen als `wip:`-Commit auf dem Issue-Branch, damit ein neuer Versuch dort weitermacht, und der Workflow-Lauf wird rot. Der Fortschritt des Agenten (Texte und Tool-Aufrufe) erscheint live im Log; der komplette Verlauf liegt als `claude-stream.jsonl` im Artifact.
 - `checks`: die Prüfbefehle des Projekts, einer pro Zeile, als einfache Befehle ohne `&&` oder Pipes. Developer, Tester, Reviewer und Security Reviewer führen sie aus, sie stehen in deren Prompt.
 - `tools`: zusätzliche Werkzeuge für Developer und Tester in Claude-Code-Syntax. Reviewer und Security Reviewer bekommen nur die `checks`-Befehle.
 - `skip_bug_approval`: `'true'` lässt bei reproduzierbaren Bugs die Freigabe entfallen (Standard `'false'`, siehe [Bugs](#bugs)).
+- `allow_split` (Standard `'false'`): mit `'true'` splittet der Requirements Engineer zu große Issues selbst in eine Kette von Issues (siehe [Freigabe der Anforderungen](#freigabe-der-anforderungen)).
 - Die Setup-Schritte müssen alles starten, was die `checks` brauchen (z. B. eine lokale Datenbank), und zwar für alle Rollen. Reviewer und Security Reviewer können Dienste nicht selbst starten. Fehlt etwas, melden sie `blocked` (siehe [Review: Testbericht und blockierte Checks](#review-testbericht-und-blockierte-checks)).
 - Projektkonventionen (Sprache, Framework, wie ein fehlendes Projektgerüst angelegt wird, wie lokale Dienste gestartet werden) gehören in die `CLAUDE.md` des Projekts. Claude Code liest sie automatisch.
 

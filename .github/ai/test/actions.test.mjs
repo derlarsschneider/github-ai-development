@@ -74,6 +74,25 @@ test('run fails visibly when the agent ran but reported no valid result', () => 
   assert.match(y, /if: always\(\) && steps\.ready\.outputs\.agent == 'true' && steps\.finish\.outputs\.ok != 'true'/);
 });
 
+test('run passes allow_split (off by default) to prompt and finish', () => {
+  const y = read('run/action.yml');
+  assert.match(y, /allow_split:\n(\s+\w+:.*\n)*?\s+default: 'false'/);
+  assert.equal(y.split('AI_ALLOW_SPLIT: ${{ inputs.allow_split }}').length - 1, 2);
+});
+
+test('route handles the chain without an agent', () => {
+  assert.ok(read('route/action.yml').includes('"resume","approve","revise","chain"'));
+});
+
+test('template listens to closed issues for the split chain and documents allow_split', () => {
+  const y = read('templates/workflows/ai-development.yml');
+  assert.ok(y.includes('types: [labeled, closed]'));
+  assert.ok(y.includes('allow_split:'));
+  const chain = y.indexOf("github.event.action == 'closed' && 'Chain'");
+  assert.ok(chain !== -1, 'run name for the chain');
+  assert.ok(chain < y.indexOf("github.event.label.name == 'ai-development'"), 'before the label cases');
+});
+
 test('run can skip the approval of bugs, off by default, for prompt and finish', () => {
   const y = read('run/action.yml');
   assert.match(y, /skip_bug_approval:\n(?:.*\n){2}    default: 'false'/);
