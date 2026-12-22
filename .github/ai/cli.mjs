@@ -20,6 +20,7 @@ import {
   mergeFollowUps, readFollowUps, writeFollowUps, publishable, searchQuery, findDuplicate,
   issueDraft, duplicateComment, readCriteria, closingComment, PROPOSED_LABEL,
 } from './lib/follow-ups.mjs';
+import { nextSplitStep, partBody, splitComment } from './lib/split.mjs';
 import * as github from './lib/github.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -158,6 +159,10 @@ function cmdFinish(phase, issue) {
     github.setIssueBody(issue, withStatus(next, issue, plan.state));
   }
   if (plan.failureComment) github.comment(issue, plan.failureComment);
+  if (result.splitWarning) log(`split ignored: ${result.splitWarning}`);
+  if (phase === 'requirements' && result.ok && result.split && process.env.AI_ALLOW_SPLIT === 'true' && !plan.state.splitDone) {
+    createSplit(issue, result.split);
+  }
   if (plan.markReady) {
     try {
       github.prReady(branchFor(issue));
@@ -169,6 +174,35 @@ function cmdFinish(phase, issue) {
   // Issues started before a phase existed have no label for it yet.
   github.ensureLabels([plan.addLabel]);
   github.swapLabels(issue, plan.removeLabel, plan.addLabel);
+}
+
+// Creates the further parts of a split as a chain of issues. Never fails the run: problems are only logged,
+// and a later run continues from the parts already created (state.splitCreated).
+function createSplit(issue, parts) {
+  try {
+    const update = (change) => {
+      const body = issueBody(issue);
+      const state = { ...readState(body), ...change };
+      github.setIssueBody(issue, writeState(body, state));
+      return state;
+    };
+    let state = readState(issueBody(issue)) ?? {};
+    for (let step = nextSplitStep(parts, state); step; step = nextSplitStep(parts, state)) {
+      const part = parts[step.index];
+      const nr = github.createIssue(part.title, partBody(part, {
+        origin: issue, next: step.next, position: step.index + 2, total: parts.length + 1,
+      }));
+      log(`split part ${step.index + 2}: #${nr}`);
+      state = update({ splitCreated: [...(state.splitCreated ?? []), nr] });
+    }
+    const created = state.splitCreated ?? [];
+    const { splitCreated, ...rest } = state;
+    const body = issueBody(issue);
+    github.setIssueBody(issue, withStatus(writeState(body, { ...rest, next: created.at(-1), splitDone: true }), issue, rest));
+    github.comment(issue, splitComment([...created].reverse()));
+  } catch (e) {
+    log(`could not create the split: ${e.message}`);
+  }
 }
 
 // Turns open follow-ups into issue drafts (or comments on an existing issue with the same title)

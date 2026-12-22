@@ -8,8 +8,8 @@ function gh(args, input) {
 }
 
 export function getIssue(nr) {
-  const data = JSON.parse(gh(['issue', 'view', String(nr), ...repoArgs(), '--json', 'body,labels']));
-  return { body: data.body ?? '', labels: data.labels.map((l) => l.name) };
+  const data = JSON.parse(gh(['issue', 'view', String(nr), ...repoArgs(), '--json', 'body,labels,state']));
+  return { body: data.body ?? '', labels: data.labels.map((l) => l.name), state: data.state };
 }
 
 export function setIssueBody(nr, body) {

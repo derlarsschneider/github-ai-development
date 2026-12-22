@@ -116,3 +116,10 @@ test('failure comment says where the unfinished work was saved', () => {
   assert.match(p.failureComment, /abc1234/);
   assert.doesNotMatch(planFinish(st('develop'), 'develop', failed).failureComment, /saved on branch/);
 });
+
+test('finish keeps other state fields such as the split successor', () => {
+  const p = planFinish({ ...st('requirements'), next: 51, splitDone: true }, 'requirements', ok('done'));
+  assert.equal(p.state.next, 51);
+  assert.equal(p.state.splitDone, true);
+  assert.equal(p.state.phase, 'awaiting-approval');
+});

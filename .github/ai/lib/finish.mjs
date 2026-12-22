@@ -34,7 +34,8 @@ export function planFinish(state, phase, result, { wip = null } = {}) {
   }
 
   return {
-    state: { phase: next, iteration, resume: next === 'needs-human' ? phase : null },
+    // Keep the other fields (e.g. the split successor `next`), so the chain survives every phase.
+    state: { ...current, phase: next, iteration, resume: next === 'needs-human' ? phase : null },
     removeLabel,
     addLabel: labelFor(next),
     markReady: next === 'ready-to-merge',
