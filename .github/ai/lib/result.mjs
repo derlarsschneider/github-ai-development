@@ -25,6 +25,8 @@ export function parseResult(text, phase) {
   const fields = parseFollowUpFields(data, phase);
   if (fields.error) return { ok: false, error: fields.error };
   const result = { ok: true, status: data.status, summary: data.summary };
+  // Only a real true counts: it can skip the approval by a person.
+  if (phase === 'requirements' && data.reproductionComplete === true) result.reproductionComplete = true;
   return FOLLOW_UP_PHASES.includes(phase) ? { ...result, ...fields } : result;
 }
 

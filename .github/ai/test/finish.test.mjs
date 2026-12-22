@@ -17,7 +17,7 @@ test('approve starts develop without counting an iteration', () => {
 
 test('revise returns to requirements without counting an iteration', () => {
   const p = planRevise(st('awaiting-approval', 0));
-  assert.deepEqual(p, { state: st('requirements', 0), removeLabel: 'ai:awaiting-approval', addLabel: 'ai:requirements' });
+  assert.deepEqual(p, { state: { ...st('requirements', 0), revised: true }, removeLabel: 'ai:awaiting-approval', addLabel: 'ai:requirements' });
 });
 
 test('develop done moves to test', () => {
@@ -115,4 +115,27 @@ test('failure comment says where the unfinished work was saved', () => {
   assert.match(p.failureComment, /`ai\/issue-7`/);
   assert.match(p.failureComment, /abc1234/);
   assert.doesNotMatch(planFinish(st('develop'), 'develop', failed).failureComment, /saved on branch/);
+});
+
+test('approval is skipped only if allowed and the reproduction is complete', () => {
+  const next = (result, skipApproval) => planFinish(null, 'requirements', { ok: true, status: 'done', ...result }, { skipApproval }).addLabel;
+  assert.equal(next({ reproductionComplete: true }, true), 'ai:develop');
+  assert.equal(next({}, true), 'ai:awaiting-approval');
+  assert.equal(next({ reproductionComplete: true }, false), 'ai:awaiting-approval');
+  assert.equal(next({ status: 'needs_clarification', reproductionComplete: true }, true), 'ai:needs-human');
+});
+
+test('skipping the approval counts no iteration', () => {
+  const plan = planFinish(null, 'requirements', { ok: true, status: 'done', reproductionComplete: true }, { skipApproval: true });
+  assert.deepEqual(plan.state, { phase: 'develop', iteration: 0, resume: null });
+});
+
+test('after feedback by a person the approval is never skipped, also after a question', () => {
+  const opts = { skipApproval: true };
+  const revised = planRevise({ phase: 'awaiting-approval', iteration: 0, resume: null }).state;
+  const asked = planFinish(revised, 'requirements', { ok: true, status: 'needs_clarification' }, opts).state;
+  for (const state of [revised, planResume(asked).state]) {
+    const plan = planFinish(state, 'requirements', { ok: true, status: 'done', reproductionComplete: true }, opts);
+    assert.equal(plan.addLabel, 'ai:awaiting-approval');
+  }
 });

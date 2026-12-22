@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Entry point for the AI Development workflow.
 // Usage: node cli.mjs <route|init|prompt|tools|finish|resume|approve|revise> [phase] [issue]
-// Project inputs come from the environment: AI_CHECKS, AI_TOOLS, AI_JOB_STATUS, AI_SETUP_ERROR.
+// Project inputs come from the environment: AI_CHECKS, AI_TOOLS, AI_JOB_STATUS, AI_SETUP_ERROR, AI_SKIP_BUG_APPROVAL.
 import { readFileSync, writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ROLES, PHASES, labelFor } from './lib/model.mjs';
-import { route, TRIGGER_LABEL } from './lib/route.mjs';
+import { route, isBug, bugMode, TRIGGER_LABEL } from './lib/route.mjs';
 import { hasAiBlock, initAiBlock, repairAiBlock, readState, writeState } from './lib/issue-body.mjs';
 import { finishResult } from './lib/result.mjs';
 import { planFinish, planResume, planApprove, planRevise } from './lib/finish.mjs';
@@ -30,13 +30,15 @@ const TRUSTED = ['admin', 'maintain', 'write'];
 const branchFor = (issue) => `ai/issue-${issue}`;
 const log = (msg) => console.log(`[ai] ${msg}`);
 
-// The issue description with an intact AI block, see repairAiBlock.
-function issueBody(issue) {
-  const { body } = github.getIssue(issue);
-  const repaired = repairAiBlock(body);
-  if (repaired !== body) log('the end marker of the AI block was missing, restored');
-  return repaired;
+// The issue with an intact AI block in its description, see repairAiBlock.
+function getIssue(issue) {
+  const current = github.getIssue(issue);
+  const body = repairAiBlock(current.body);
+  if (body !== current.body) log('the end marker of the AI block was missing, restored');
+  return { ...current, body };
 }
+
+const issueBody = (issue) => getIssue(issue).body;
 
 function withStatus(body, issue, state) {
   const branch = branchFor(issue);
@@ -56,8 +58,14 @@ function output(values) {
   }
 }
 
+function eventPayload() {
+  return JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+}
+
+const runBugMode = () => bugMode(eventPayload(), process.env.AI_SKIP_BUG_APPROVAL);
+
 function cmdRoute() {
-  const payload = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+  const payload = eventPayload();
   let decision = route(process.env.GITHUB_EVENT_NAME, payload);
 
   if (decision.action !== 'skip' && process.env.AI_SKIP_PERMISSION !== '1') {
@@ -93,12 +101,15 @@ function cmdInit(issue) {
 
 function cmdPrompt(phase, issue) {
   const state = readState(issueBody(issue));
+  const { bug, skipApproval } = runBugMode();
   const prompt = buildPrompt(phase, {
     repo: process.env.GITHUB_REPOSITORY,
     issue,
     branch: branchFor(issue),
     iteration: state?.iteration ?? 0,
     checks: parseChecks(process.env.AI_CHECKS),
+    bug,
+    skipBugApproval: skipApproval,
   }, ROLES_DIR);
   const file = join(process.env.RUNNER_TEMP ?? '.', 'prompt.md');
   writeFileSync(file, prompt);
@@ -142,8 +153,10 @@ function cmdFinish(phase, issue) {
   }
 
   // Re-read right before writing so agent edits to the description are kept.
-  const body = issueBody(issue);
-  const plan = planFinish(readState(body), phase, result, { wip });
+  const { body, labels } = getIssue(issue);
+  // A person may have removed the bug label during the run.
+  const skipApproval = runBugMode().skipApproval && isBug({ issue: { labels: labels.map((name) => ({ name })) } });
+  const plan = planFinish(readState(body), phase, result, { wip, skipApproval });
   if (hasAiBlock(body)) {
     const usage = usageFromClaude(claudeOutput);
     const rows = [...readUsage(body), { role: ROLES[phase].name, result: result.ok ? result.status : 'failed', ...usage }];
