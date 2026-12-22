@@ -83,3 +83,12 @@ test('run passes allow_split (off by default) to prompt and finish', () => {
 test('route handles the chain without an agent', () => {
   assert.ok(read('route/action.yml').includes('"resume","approve","revise","chain"'));
 });
+
+test('template listens to closed issues for the split chain and documents allow_split', () => {
+  const y = read('templates/workflows/ai-development.yml');
+  assert.ok(y.includes('types: [labeled, closed]'));
+  assert.ok(y.includes('allow_split:'));
+  const chain = y.indexOf("github.event.action == 'closed' && 'Chain'");
+  assert.ok(chain !== -1, 'run name for the chain');
+  assert.ok(chain < y.indexOf("github.event.label.name == 'ai-development'"), 'before the label cases');
+});
