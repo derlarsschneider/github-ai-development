@@ -400,6 +400,7 @@ jobs:
 - `tools`: zusätzliche Werkzeuge für Developer und Tester in Claude-Code-Syntax. Reviewer und Security Reviewer bekommen nur die `checks`-Befehle.
 - `skip_bug_approval`: `'true'` lässt bei reproduzierbaren Bugs die Freigabe entfallen (Standard `'false'`, siehe [Bugs](#bugs)).
 - `allow_split` (Standard `'false'`): mit `'true'` splittet der Requirements Engineer zu große Issues selbst in eine Kette von Issues (siehe [Freigabe der Anforderungen](#freigabe-der-anforderungen)).
+- `model` (Standard leer): legt das Modell für alle Rollen fest, als vollständige ID (z. B. `claude-sonnet-5-6`) oder Alias (z. B. `sonnet`). Ohne Angabe gilt der Standard des jeweils neuesten Claude Code, der sich jederzeit ändern kann. Welches Modell läuft, steht im Log („agent started (model …)“).
 - Die Setup-Schritte müssen alles starten, was die `checks` brauchen (z. B. eine lokale Datenbank), und zwar für alle Rollen. Reviewer und Security Reviewer können Dienste nicht selbst starten. Fehlt etwas, melden sie `blocked` (siehe [Review: Testbericht und blockierte Checks](#review-testbericht-und-blockierte-checks)).
 - Projektkonventionen (Sprache, Framework, wie ein fehlendes Projektgerüst angelegt wird, wie lokale Dienste gestartet werden) gehören in die `CLAUDE.md` des Projekts. Claude Code liest sie automatisch.
 

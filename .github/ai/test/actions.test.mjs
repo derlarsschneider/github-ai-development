@@ -105,3 +105,13 @@ test('bug issue template asks for the bug criteria and never starts the AI itsel
   for (const id of ['reproduction', 'expected', 'actual', 'environment']) assert.match(y, new RegExp(`id: ${id}\\n`), id);
   assert.equal(y.match(/required: true/g).length, 4);
 });
+
+test('run passes the optional model to the agent and keeps the default without it', () => {
+  const y = read('run/action.yml');
+  assert.match(y, /  model:\n(?:.*\n){2}    default: ''/);
+  // Via env and quoted: the input must never be interpolated into the script.
+  assert.ok(y.includes('MODEL: ${{ inputs.model }}'));
+  assert.equal(y.split('inputs.model').length - 1, 1);
+  assert.ok(y.includes('${MODEL:+--model "$MODEL"}'));
+  assert.match(read('templates/workflows/ai-development.yml'), /# model: /);
+});
