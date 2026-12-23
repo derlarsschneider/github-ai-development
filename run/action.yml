@@ -35,6 +35,10 @@ inputs:
     description: Set to 'true' to let the Requirements Engineer split an issue above the size threshold itself. The workflow creates the parts as issues and starts each one when its predecessor is merged (the workflow must also listen to issues.closed).
     required: false
     default: 'false'
+  model:
+    description: Model for all roles, as a full ID or alias (e.g. "claude-sonnet-5-6" or "sonnet"). Empty uses the default of the installed Claude Code, which can change at any time.
+    required: false
+    default: ''
 
 runs:
   using: composite
@@ -110,6 +114,7 @@ runs:
         ANTHROPIC_API_KEY: ${{ inputs.anthropic_api_key }}
         MAX_TURNS: ${{ steps.route.outputs.max_turns }}
         TOOLS: ${{ steps.tools.outputs.tools }}
+        MODEL: ${{ inputs.model }}
       run: |
         rm -f .ai-result.json
         [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
@@ -122,6 +127,7 @@ runs:
           --output-format stream-json --verbose \
           --max-turns "$MAX_TURNS" \
           --allowedTools "$TOOLS" \
+          ${MODEL:+--model "$MODEL"} \
           | tee "$RUNNER_TEMP/claude-stream.jsonl" \
           | jq -R -r --unbuffered -f "$GITHUB_ACTION_PATH/progress.jq" \
           || echo "::warning::agent exited with $?"
