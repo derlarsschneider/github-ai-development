@@ -51,6 +51,17 @@ test('run keeps the project Node version and uses the orchestrator Node from rou
   assert.doesNotMatch(read('run/action.yml'), /^\s+run: node /m);
 });
 
+test('run uses a five-minute prompt cache unless the project selects one hour', () => {
+  const y = read('run/action.yml');
+  assert.match(y, /  prompt_cache_ttl:\n(?:    .*\n)*?    default: '5m'/);
+  const ready = y.split('- name: Check preconditions')[1].split('- name: Install Claude Code')[0];
+  assert.ok(ready.includes('CACHE_TTL: ${{ inputs.prompt_cache_ttl }}'));
+  assert.match(ready, /"\$CACHE_TTL" != "5m" \] && \[ "\$CACHE_TTL" != "1h" \]; then\s+stop /);
+  const agent = y.split('- name: Run agent')[1].split('- name: Finish')[0];
+  assert.ok(agent.includes('CLAUDE_CODE_PROMPT_CACHE_TTL: ${{ inputs.prompt_cache_ttl }}'));
+  assert.ok(read('templates/workflows/ai-development.yml').includes("prompt_cache_ttl: '1h'"));
+});
+
 test('run never trusts a leftover result file and fails visibly without an agent', () => {
   const y = read('run/action.yml');
   assert.ok(y.includes('rm -f .ai-result.json'));

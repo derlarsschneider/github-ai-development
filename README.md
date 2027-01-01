@@ -454,6 +454,15 @@ Voraussetzungen:
 
 ## Grenzen und Kosten
 
+Die Action `run` setzt `prompt_cache_ttl` für die Hauptkonversation standardmäßig auf `'5m'`.
+Werden Teile des Prompts nach längeren Tests erneut gebraucht, kann sich `prompt_cache_ttl: '1h'`
+unter `with` lohnen. Das Schreiben kostet dann mehr, dafür bleibt der Eintrag länger verfügbar.
+Andere Werte stoppen den Lauf vor dem Start des Agenten.
+
+Ab Claude Code 2.1.242 steuert [`CLAUDE_CODE_PROMPT_CACHE_TTL`](https://code.claude.com/docs/en/env-vars)
+diese Einstellung. `FORCE_PROMPT_CACHING_5M` hat Vorrang. Vergleiche bei ähnlichen Läufen die
+Schreibvorgänge für beide Laufzeiten, die aus dem Cache gelesenen Tokens und die Gesamtkosten.
+
 - **Actions-Minuten:** Für öffentliche Repositories kostenlos. Bei privaten Repositories zählt die Laufzeit gegen das Kontingent, auch die Zeit, in der der Agent auf die API wartet.
 - **Laufzeit:** Ein Job darf maximal 6 Stunden laufen, für einzelne Rollen mehr als ausreichend.
 - **API-Kosten:** Fallen pro Agenten-Lauf bei Anthropic an. Limits für Turns bzw. Laufzeit pro Rolle halten sie kalkulierbar.

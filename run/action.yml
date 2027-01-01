@@ -43,6 +43,10 @@ inputs:
     description: Set to 'true' to start the development of issues with the label "bug" without /approve if the Requirements Engineer reports a complete reproduction.
     required: false
     default: 'false'
+  prompt_cache_ttl:
+    description: "Prompt cache lifetime for the main Claude Code conversation. Use 5m for short turns or 1h for longer gaps."
+    required: false
+    default: '5m'
   allow_split:
     description: Set to 'true' to let the Requirements Engineer split an issue above the size threshold itself. The workflow creates the parts as issues and starts each one when its predecessor is merged (the workflow must also listen to issues.closed).
     required: false
@@ -69,6 +73,7 @@ runs:
         AI_TOOLS: ${{ inputs.tools }}
         AI_CHECKS: ${{ inputs.checks }}
         AI_CI_CHECKS: ${{ inputs.ci_checks }}
+        CACHE_TTL: ${{ inputs.prompt_cache_ttl }}
         AI_CI_WAIT_MINUTES: ${{ inputs.ci_wait_minutes }}
         # Not github_token: fine-grained tokens cannot read check runs.
         CI_TOKEN: ${{ github.token }}
@@ -83,6 +88,8 @@ runs:
           echo "agent=false" >> "$GITHUB_OUTPUT"
         elif [ "$HAS_OAUTH" != "true" ] && [ "$HAS_API_KEY" != "true" ]; then
           stop "Neither claude_code_oauth_token nor anthropic_api_key is set"
+        elif [ "$CACHE_TTL" != "5m" ] && [ "$CACHE_TTL" != "1h" ]; then
+          stop "Invalid prompt_cache_ttl. Use 5m or 1h."
         elif ! err=$("${AI_NODE:-node}" "$GITHUB_ACTION_PATH/../.github/ai/cli.mjs" tools "$PHASE" 2>&1 >/dev/null); then
           stop "Invalid action input: $(printf '%s' "$err" | grep -m1 '^Error' || echo 'see log')"
         elif ! "${AI_NODE:-node}" "$GITHUB_ACTION_PATH/../.github/ai/cli.mjs" ci "$PHASE"; then
@@ -125,6 +132,7 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github_token }}
+        CLAUDE_CODE_PROMPT_CACHE_TTL: ${{ inputs.prompt_cache_ttl }}
         CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.claude_code_oauth_token }}
         ANTHROPIC_API_KEY: ${{ inputs.anthropic_api_key }}
         MAX_TURNS: ${{ steps.route.outputs.max_turns }}

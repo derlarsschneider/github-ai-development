@@ -82,6 +82,8 @@ jobs:
           # workflow_run and the permissions "checks: read" and "actions: read" above.
           # ci_checks: |
           #   Full test suite
+          # The prompt cache defaults to 5m. For long gaps between turns in the same run:
+          # prompt_cache_ttl: '1h'
           # Bugs (label "bug") with a complete reproduction may start without /approve:
           # skip_bug_approval: 'true'
           # Extra tools for Developer and Tester (Claude Code syntax). The reviewers never get them.
